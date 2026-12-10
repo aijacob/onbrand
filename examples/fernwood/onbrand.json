@@ -114,12 +114,14 @@
       "Mill Lane",
       "SlowDrip",
       "Night Shift",
-      "Roastery Club",
+      "Roastery Club"
+    ],
+    "extraTerms": [],
+    "notTerms": [
       "Mara",
       "Priya",
       "Rwanda"
     ],
-    "extraTerms": [],
     "signatureWords": [
       "coffee",
       "beans",
@@ -187,7 +189,13 @@
   "channels": {
     "Website": "The full voice. Short paragraphs, real details, one clear next step.",
     "Newsletter": "Chattier. Open with something that happened at the roastery. Sign off with first names.",
-    "Instagram": "One idea per post. Lead with the coffee or the people, not the offer. No hashtag walls.",
+    "Instagram": {
+      "guide": "One idea per post. Lead with the coffee or the people, not the offer. No hashtag walls.",
+      "conventions": {
+        "emoji": "allow"
+      },
+      "maxChars": 600
+    },
     "Packaging": "Fewest words possible. Farm, flavour notes, roast date, brew tip.",
     "Customer emails": "Answer first, apologise once if we got it wrong, then fix it. No templates."
   },
@@ -238,15 +246,17 @@
   "evidence": {
     "spelling": {
       "uk": 5,
-      "us": 0
+      "us": 0,
+      "ise": 0,
+      "ize": 0
     },
     "oxfordComma": {
       "with": 0,
       "without": 9
     },
     "headingCase": {
-      "title": 2,
-      "sentence": 23
+      "title": 0,
+      "sentence": 26
     },
     "dashes": {
       "count": 0,
@@ -260,7 +270,31 @@
     },
     "numerals": {
       "digits": 21,
-      "spelled": 0
+      "spelled": 0,
+      "digitList": [
+        "3",
+        "6",
+        "9",
+        "9",
+        "4",
+        "2",
+        "5",
+        "5",
+        "5",
+        "6",
+        "2",
+        "9",
+        "3",
+        "9",
+        "3",
+        "3",
+        "3",
+        "2",
+        "4",
+        "2",
+        "6"
+      ],
+      "spelledList": []
     }
   }
 }

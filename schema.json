@@ -2,30 +2,74 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://raw.githubusercontent.com/aijacob/onbrand/main/schema.json",
   "title": "onbrand voice kit",
-  "description": "A brand voice kit for onbrand. Learned fields are rebuilt by `onbrand learn`; hand-written fields (brand, description, audience, traits, channels, examples, tolerance and the avoid, prefer, allow and extraTerms word lists) are kept.",
+  "description": "A brand voice kit for onbrand. Learned fields are rebuilt by `onbrand learn`; hand-written fields (brand, description, audience, traits, channels, examples, tolerance and the avoid, prefer, allow, extraTerms and notTerms word lists) are kept.",
   "type": "object",
   "properties": {
-    "brand": { "type": "string", "description": "Brand name as it should be written." },
-    "description": { "type": "string", "description": "How the brand sounds, in one line." },
-    "audience": { "type": "string", "description": "Who the brand writes for." },
+    "brand": {
+      "type": "string",
+      "description": "Brand name as it should be written."
+    },
+    "description": {
+      "type": "string",
+      "description": "How the brand sounds, in one line."
+    },
+    "audience": {
+      "type": "string",
+      "description": "Who the brand writes for."
+    },
     "traits": {
       "type": "array",
       "description": "Personality as 'is / not' pairs. The 'not' stops a trait being overdone.",
       "items": {
         "type": "object",
-        "properties": { "is": { "type": "string" }, "not": { "type": "string" } },
-        "required": ["is"]
+        "properties": {
+          "is": {
+            "type": "string"
+          },
+          "not": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "is"
+        ]
       }
     },
-    "tolerance": { "type": "number", "minimum": 0.5, "maximum": 5, "default": 1.5, "description": "How far a draft may drift from each metric, in spreads. Higher is looser." },
+    "tolerance": {
+      "type": "number",
+      "minimum": 0.5,
+      "maximum": 5,
+      "default": 1.5,
+      "description": "How far a draft may drift from each metric, in spreads. Higher is looser."
+    },
     "tone": {
       "type": "object",
       "description": "0 to 100 on each axis. Derived from the metrics.",
       "properties": {
-        "formality": { "type": ["number", "null"] },
-        "energy": { "type": ["number", "null"] },
-        "warmth": { "type": ["number", "null"] },
-        "directness": { "type": ["number", "null"] }
+        "formality": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "energy": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "warmth": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "directness": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
       }
     },
     "metrics": {
@@ -33,63 +77,240 @@
       "description": "Measured targets. Each has a mean and a spread (sd).",
       "additionalProperties": {
         "type": "object",
-        "properties": { "mean": { "type": "number" }, "sd": { "type": "number" } },
-        "required": ["mean"]
+        "properties": {
+          "mean": {
+            "type": "number"
+          },
+          "sd": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "mean"
+        ]
       }
     },
     "conventions": {
       "type": "object",
       "description": "Learned house style. To force a value, set it in conventionsOverride.",
       "properties": {
-        "spelling": { "enum": ["uk", "us"] },
-        "oxfordComma": { "type": "boolean" },
-        "headingCase": { "enum": ["title", "sentence"] },
-        "dashes": { "enum": ["avoid", "allow"] },
-        "exclamations": { "enum": ["avoid", "allow"] },
-        "emoji": { "enum": ["avoid", "allow"] },
-        "numerals": { "enum": ["digits", "words"] }
+        "spelling": {
+          "enum": [
+            "uk",
+            "us",
+            "uk-ize"
+          ],
+          "description": "uk-ize is Oxford spelling: British (colour, centre) with -ize (organize)."
+        },
+        "oxfordComma": {
+          "type": "boolean"
+        },
+        "headingCase": {
+          "enum": [
+            "title",
+            "sentence"
+          ]
+        },
+        "dashes": {
+          "enum": [
+            "avoid",
+            "allow"
+          ]
+        },
+        "exclamations": {
+          "enum": [
+            "avoid",
+            "allow"
+          ]
+        },
+        "emoji": {
+          "enum": [
+            "avoid",
+            "allow"
+          ]
+        },
+        "numerals": {
+          "enum": [
+            "digits",
+            "words"
+          ]
+        }
       }
     },
     "conventionsOverride": {
       "type": "object",
       "description": "Hand-set conventions. These win over learned ones and survive re-learning.",
       "properties": {
-        "spelling": { "enum": ["uk", "us"] },
-        "oxfordComma": { "type": "boolean" },
-        "headingCase": { "enum": ["title", "sentence"] },
-        "dashes": { "enum": ["avoid", "allow"] },
-        "exclamations": { "enum": ["avoid", "allow"] },
-        "emoji": { "enum": ["avoid", "allow"] },
-        "numerals": { "enum": ["digits", "words"] }
+        "spelling": {
+          "enum": [
+            "uk",
+            "us",
+            "uk-ize"
+          ],
+          "description": "uk-ize is Oxford spelling: British (colour, centre) with -ize (organize)."
+        },
+        "oxfordComma": {
+          "type": "boolean"
+        },
+        "headingCase": {
+          "enum": [
+            "title",
+            "sentence"
+          ]
+        },
+        "dashes": {
+          "enum": [
+            "avoid",
+            "allow"
+          ]
+        },
+        "exclamations": {
+          "enum": [
+            "avoid",
+            "allow"
+          ]
+        },
+        "emoji": {
+          "enum": [
+            "avoid",
+            "allow"
+          ]
+        },
+        "numerals": {
+          "enum": [
+            "digits",
+            "words"
+          ]
+        }
       }
     },
     "lexicon": {
       "type": "object",
       "properties": {
-        "terms": { "type": "array", "items": { "type": "string" }, "description": "Learned brand terms, checked for exact casing." },
-        "extraTerms": { "type": "array", "items": { "type": "string" }, "description": "Brand terms you add by hand." },
-        "signatureWords": { "type": "array", "items": { "type": "string" } },
-        "signaturePhrases": { "type": "array", "items": { "type": "string" } },
-        "avoid": { "type": "array", "items": { "type": "string" }, "description": "Words and phrases the brand never uses." },
+        "terms": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Learned brand terms, checked for exact casing."
+        },
+        "extraTerms": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Brand terms you add by hand."
+        },
+        "signatureWords": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "signaturePhrases": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "avoid": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Words and phrases the brand never uses."
+        },
         "prefer": {
           "type": "object",
           "description": "Preferred word mapped to the words it replaces, e.g. { \"members\": [\"subscribers\"] }.",
-          "additionalProperties": { "oneOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }] }
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          }
         },
-        "allow": { "type": "array", "items": { "type": "string" }, "description": "Words from the built-in cliche list this brand is allowed to use." },
-        "cliches": { "type": "boolean", "default": true, "description": "Set false to switch off the built-in cliche list." }
+        "allow": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Words from the built-in cliche list this brand is allowed to use."
+        },
+        "cliches": {
+          "type": "boolean",
+          "default": true,
+          "description": "Set false to switch off the built-in cliche list."
+        },
+        "notTerms": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Learned terms that are not brand terms (people, places). Kept out on every re-learn."
+        }
       }
     },
     "channels": {
       "type": "object",
-      "description": "How the voice shifts per channel, e.g. { \"Instagram\": \"One idea per post.\" }.",
-      "additionalProperties": { "type": "string" }
+      "description": "How the voice shifts per channel. A string is guidance only. An object can also change the rules when you run `check --channel <name>`.",
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "guide": {
+                "type": "string"
+              },
+              "maxChars": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "maxWords": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "tolerance": {
+                "type": "number",
+                "minimum": 0.5,
+                "maximum": 5
+              },
+              "conventions": {
+                "$ref": "#/properties/conventions"
+              },
+              "metrics": {
+                "$ref": "#/properties/metrics"
+              }
+            }
+          }
+        ]
+      }
     },
     "examples": {
       "type": "object",
       "properties": {
-        "do": { "type": "array", "items": { "type": "string" } },
-        "dont": { "type": "array", "items": { "type": "string" } }
+        "do": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "dont": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
       }
     }
   }

@@ -6,7 +6,7 @@ import { readFile, readdir, stat } from 'node:fs/promises';
 import { join, extname } from 'node:path';
 
 const UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36 onbrand';
-const TEXT_EXT = new Set(['.md', '.mdx', '.markdown', '.txt', '.html', '.htm']);
+const TEXT_EXT = new Set(['.md', '.mdx', '.markdown', '.txt', '.html', '.htm', '.docx', '.pptx']);
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', '.next', 'vendor', 'coverage']);
 
 const ENTITIES = {
@@ -54,13 +54,35 @@ function dropBlocks(html, tags) {
 const CHROME = /\b(cookie|consent|gdpr|navbar|nav-menu|menu-item|breadcrumb|skip-link|screen-reader|sr-only|visually-hidden|popup|modal|newsletter-form|share-buttons|social-icons)\b/i;
 
 function dropChrome(html) {
-  // Single-level removal of elements flagged by class/id. Good enough for cookie bars and menus.
-  return html.replace(/<(div|section|aside|ul|span|p)\b([^>]*)>([\s\S]*?)<\/\1>/gi, (m, tag, attrs, inner) => {
+  // Remove whole elements (with everything nested inside) whose class or id marks them as chrome.
+  let out = html;
+  const open = /<(div|section|aside|ul|ol|span|p|dialog)\b([^>]*)>/gi;
+  let guard = 0;
+  let from = 0;
+  while (guard++ < 2000) {
+    open.lastIndex = from;
+    const m = open.exec(out);
+    if (!m) break;
+    const attrs = m[2];
+    let flagged = false;
     const cls = /(?:class|id)\s*=\s*["']([^"']*)["']/gi;
     let c;
-    while ((c = cls.exec(attrs))) if (CHROME.test(c[1])) return '\n\n';
-    return m;
-  });
+    while ((c = cls.exec(attrs))) if (CHROME.test(c[1])) flagged = true;
+    if (!flagged || /\/\s*$/.test(attrs)) { from = m.index + m[0].length; continue; }
+    const tag = m[1].toLowerCase();
+    const re = new RegExp(`<(/?)${tag}\\b[^>]*>`, 'gi');
+    re.lastIndex = m.index + m[0].length;
+    let depth = 1;
+    let end = out.length;
+    let t;
+    while ((t = re.exec(out))) {
+      depth += t[1] ? -1 : 1;
+      if (depth === 0) { end = re.lastIndex; break; }
+    }
+    out = `${out.slice(0, m.index)}\n\n${out.slice(end)}`;
+    from = m.index;
+  }
+  return out;
 }
 
 export function htmlToProse(html) {
@@ -108,7 +130,15 @@ export function markdownToProse(md) {
     buf = [];
   };
   for (let line of s.split('\n')) {
-    if (/^\s*(\|.*\||[-*_]{3,}\s*$|import\s|export\s)/.test(line)) { flush(); continue; }
+    // Setext headings: a single text line underlined with === or ---
+    if (/^\s{0,3}(=+|-+)\s*$/.test(line) && buf.length === 1 && !/^\s*$/.test(buf[0])) {
+      const t = clean(inline(buf[0]));
+      buf = [];
+      if (t) headings.push(t);
+      continue;
+    }
+    if (/^\s*(\|.*\||[-*_](\s*[-*_]){2,}\s*$)/.test(line)) { flush(); continue; }
+    if (/^\s*(import\s+[\w{*].*\sfrom\s|import\s+['"]|export\s+(default\s|const\s|let\s|function\s|\{))/.test(line)) { flush(); continue; }
     const h = /^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/.exec(line);
     if (h) { flush(); const t = clean(inline(h[1])); if (t) headings.push(t); continue; }
     const li = /^\s*(?:[-*+]|\d+[.)])\s+(.*)$/.exec(line);
@@ -170,6 +200,7 @@ export function proseFrom(content, kind) {
 
 function kindOf(path) {
   const e = extname(path).toLowerCase();
+  if (e === '.docx' || e === '.pptx') return e.slice(1);
   if (e === '.html' || e === '.htm') return 'html';
   if (e === '.md' || e === '.mdx' || e === '.markdown') return 'md';
   if (e === '.txt') return 'txt';
@@ -231,7 +262,25 @@ async function walk(dir, files = []) {
 }
 
 // Load one or more sources. Returns [{ source, paragraphs, headings }].
-export async function loadSources(targets, { crawl = 0, onProgress } = {}) {
+// Refuse images, archives and other binaries instead of learning noise from them.
+async function readText(f) {
+  const buf = await readFile(f).catch((e) => { throw new Error(e.code === 'ENOENT' ? `${f} not found` : e.message); });
+  if (buf.subarray(0, 8000).includes(0)) throw new Error(`${f} is not a text, Markdown, HTML, Word or PowerPoint file`);
+  return buf.toString('utf8');
+}
+
+async function readProse(f) {
+  const kind = kindOf(f);
+  if (kind === 'docx' || kind === 'pptx') {
+    const { docxToProse, pptxToProse } = await import('./office.js');
+    const raw = (kind === 'docx' ? docxToProse : pptxToProse)(await readFile(f));
+    return finish(raw.paragraphs, raw.headings);
+  }
+  return proseFrom(await readText(f), kind);
+}
+
+export async function loadSources(targets, { crawl = 0, onProgress, exclude } = {}) {
+  const skip = exclude ? (exclude instanceof RegExp ? exclude : new RegExp(exclude, 'i')) : null;
   const docs = [];
   for (const target of targets) {
     if (/^https?:\/\//i.test(target)) {
@@ -241,7 +290,7 @@ export async function loadSources(targets, { crawl = 0, onProgress } = {}) {
       let fetched = 0;
       while (queue.length && fetched < limit) {
         const url = queue.shift();
-        if (seen.has(url)) continue;
+        if (seen.has(url) || (skip && url !== target && skip.test(url))) continue;
         seen.add(url);
         try {
           fetched++;
@@ -263,10 +312,17 @@ export async function loadSources(targets, { crawl = 0, onProgress } = {}) {
       for await (const ch of process.stdin) chunks.push(ch);
       docs.push({ source: 'stdin', ...proseFrom(Buffer.concat(chunks).toString('utf8')) });
     } else {
-      const st = await stat(target);
-      const files = st.isDirectory() ? await walk(target) : [target];
+      const st = await stat(target).catch(() => { throw new Error(`${target} not found`); });
+      const files = (st.isDirectory() ? await walk(target) : [target]).filter((f) => !skip || f === target || !skip.test(f));
       for (const f of files) {
-        const prose = proseFrom(await readFile(f, 'utf8'), kindOf(f));
+        let prose;
+        try {
+          prose = await readProse(f);
+        } catch (e) {
+          if (!st.isDirectory()) throw e;
+          onProgress?.(`skipped ${f} (${e.message})`);
+          continue;
+        }
         if (prose.paragraphs.length || prose.headings.length) docs.push({ source: f, ...prose });
       }
     }
@@ -284,5 +340,11 @@ export async function loadRaw(target) {
     for await (const ch of process.stdin) chunks.push(ch);
     return { content: Buffer.concat(chunks).toString('utf8'), kind: '' };
   }
-  return { content: await readFile(target, 'utf8'), kind: kindOf(target) };
+  const kind = kindOf(target);
+  if (kind === 'docx' || kind === 'pptx') {
+    const { docxToProse, pptxToProse, officeToMarkdown } = await import('./office.js');
+    const raw = (kind === 'docx' ? docxToProse : pptxToProse)(await readFile(target));
+    return { content: officeToMarkdown(raw), kind: 'md', office: kind };
+  }
+  return { content: await readText(target), kind };
 }

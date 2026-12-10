@@ -17,7 +17,8 @@ a an the and or but nor so yet for of to in on at by with from into onto over un
 export const CLICHES = [
   'unlock', 'unlocks', 'unlocking', 'unleash', 'unleashes', 'unleashing', 'elevate', 'elevates', 'elevating',
   'seamless', 'seamlessly', 'cutting-edge', 'game-changer', 'game-changing', 'gamechanger', 'revolutionize',
-  'revolutionise', 'revolutionizing', 'revolutionising', 'synergy', 'synergies', 'leverage', 'leveraging',
+  'revolutionise', 'revolutionizing', 'revolutionising', 'synergy', 'synergies', 'synergize', 'synergise', 'leverage', 'leverages', 'leveraged', 'leveraging',
+  'streamline', 'streamlined', 'turnkey', 'best-of-breed', 'thought leader', 'thought leadership', 'unlocked', 'harnessed',
   'world-class', 'best-in-class', 'next-level', 'empower', 'empowers', 'empowering', 'transformative',
   'supercharge', 'supercharged', 'skyrocket', 'harness', 'harnessing', 'delve', 'delves', 'robust', 'holistic',
   'innovative', 'state-of-the-art', 'unparalleled', 'paradigm', 'disruptive', 'one-stop shop', 'look no further',
@@ -25,7 +26,7 @@ export const CLICHES = [
   'ever-changing landscape', 'take it to the next level', 'a testament to', 'embark on a journey',
   'navigate the complexities', 'rest assured', "we've got you covered", 'dive into', 'dive deep', 'deep dive',
   'tapestry', 'meticulously', 'boasts', 'nestled', 'vibrant', 'bustling', 'realm', 'plethora', 'myriad',
-  'unlock the power', 'the power of', 'whether you are a', "whether you're a", 'look no further',
+  'unlock the power', 'whether you are a', "whether you're a", 'elevate your', 'unlock your',
 ];
 
 // UK and US spellings. "both" means either form tells you the variant.
@@ -39,7 +40,7 @@ function our(stems) {
 function ise(stems) {
   const out = [];
   const suffixes = ['e', 'es', 'ed', 'ing', 'er', 'ers', 'ation', 'ations', 'able'];
-  for (const s of stems) for (const x of suffixes) out.push({ uk: `${s}is${x}`, us: `${s}iz${x}`, dir: 'both' });
+  for (const s of stems) for (const x of suffixes) out.push({ uk: `${s}is${x}`, us: `${s}iz${x}`, dir: 'both', fam: 'ize' });
   return out;
 }
 function re(stems) {
@@ -57,7 +58,7 @@ export const SPELLING = [
     'summar', 'util', 'emphas', 'categor', 'final', 'standard', 'visual', 'memor', 'apolog', 'author', 'civil',
     'critic', 'digit', 'energ', 'familiar', 'global', 'harmon', 'ideal', 'legal', 'local', 'mobil', 'modern',
     'monet', 'normal', 'popular', 'revolution', 'social', 'symbol', 'synchron', 'theor', 'capital', 'character',
-    'central', 'commercial', 'gamif', 'contextual', 'conceptual', 'individual', 'stabil', 'sanit', 'jeopard']),
+    'central', 'commercial', 'contextual', 'conceptual', 'individual', 'stabil', 'sanit', 'jeopard']),
   ...['analy', 'paraly', 'cataly'].flatMap((s) => ['e', 'es', 'ed', 'ing', 'er', 'ers'].map((x) => ({ uk: `${s}s${x}`, us: `${s}z${x}`, dir: 'both' }))),
   ...re(['cent', 'theat', 'fib', 'lit', 'calib', 'somb', 'spect', 'lust', 'sab']),
   { uk: 'centred', us: 'centered', dir: 'both' },
@@ -134,3 +135,18 @@ export const LIST_OPENERS = new Set([
 ]);
 
 export const NUMBER_WORDS = ['two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+
+// The right spelling for a word under a variant, or null when it is already fine.
+// "uk-ize" is Oxford spelling: British (colour, centre) but with -ize (organize).
+export function respell(word, variant) {
+  const w = word.toLowerCase();
+  const us = SPELLING_US.get(w);
+  const uk = SPELLING_UK.get(w);
+  if (variant === 'uk') return us ? us.uk : null;
+  if (variant === 'us') return uk ? uk.us : null;
+  if (variant === 'uk-ize') {
+    if (us && us.fam !== 'ize') return us.uk;
+    if (uk && uk.fam === 'ize') return uk.us;
+  }
+  return null;
+}

@@ -10,6 +10,25 @@ const bar = (v) => {
   return `\`${'█'.repeat(n)}${'░'.repeat(10 - n)}\` ${v}`;
 };
 
+function channelText(v) {
+  if (typeof v === 'string') return v;
+  if (!v || typeof v !== 'object') return '';
+  const bits = [v.guide || ''];
+  if (v.maxChars) bits.push(`Max ${v.maxChars} characters.`);
+  if (v.maxWords) bits.push(`Max ${v.maxWords} words.`);
+  const say = {
+    emoji: { allow: 'Emoji are fine.', avoid: 'No emoji.' },
+    exclamations: { allow: 'Exclamation marks are fine.', avoid: 'No exclamation marks.' },
+    dashes: { allow: 'Dashes are fine.', avoid: 'No dashes.' },
+    headingCase: { title: 'Title Case headings.', sentence: 'Sentence case headings.' },
+    numerals: { digits: 'Numbers as digits.', words: 'Small numbers as words.' },
+    spelling: { uk: 'British spelling.', us: 'American spelling.', 'uk-ize': 'British spelling with -ize.' },
+    oxfordComma: { true: 'Oxford comma.', false: 'No Oxford comma.' },
+  };
+  for (const [k, val] of Object.entries(v.conventions || {})) bits.push(say[k]?.[String(val)] || `${k}: ${val}.`);
+  return bits.filter(Boolean).join(' ').replace(/\|/g, '\\|');
+}
+
 const fmt = (x) => (Math.abs(x) >= 10 ? Math.round(x) : Math.round(x * 10) / 10);
 
 function toneWord(dim, v) {
@@ -71,6 +90,11 @@ export function prompt(kit) {
   if (kit.audience) lines.push(`Audience: ${kit.audience}`);
   const traits = (kit.traits || []).filter((t) => t.is);
   if (traits.length) lines.push(`Personality: ${traits.map((t) => (t.not ? `${t.is}, not ${t.not}` : t.is)).join('; ')}.`);
+  const ch = Object.entries(kit.channels || {});
+  if (ch.length) {
+    lines.push('', 'By channel:');
+    for (const [k, v] of ch) lines.push(`- ${k}: ${channelText(v)}`);
+  }
   lines.push('', 'Rules:');
   for (const r of rules(kit)) lines.push(`- ${r}`);
   if ((kit.lexicon.signatureWords || []).length) lines.push('', `Words this brand reaches for: ${kit.lexicon.signatureWords.slice(0, 15).join(', ')}.`);
@@ -130,7 +154,7 @@ export function guide(kit) {
   if (ch.length) {
     o.push('## By channel', '');
     o.push('| Channel | How the voice shifts |', '|---|---|');
-    for (const [k, v] of ch) o.push(`| ${k} | ${v} |`);
+    for (const [k, v] of ch) o.push(`| ${k} | ${channelText(v)} |`);
     o.push('');
   }
 

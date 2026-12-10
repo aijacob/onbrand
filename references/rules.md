@@ -2,6 +2,8 @@
 
 Every check `onbrand check` runs, what it measures and how to fix it. Scoring starts at 100: high costs 8, medium 4, low 2, info 0.
 
+Findings carry the line number of the first place the problem appears, so `--format github` (and the GitHub Action) can annotate the exact line in a pull request. In `.docx` and `.pptx` files, lines count paragraphs.
+
 ## How metric drift works
 
 `onbrand learn` measures each metric on the whole sample (the **target**) and on ~180-word chunks of it (the **spread**, how much the brand naturally varies). A draft passes a metric when it lands within `target ± tolerance × spread`. Tolerance defaults to 1.5 and lives in the kit.
@@ -42,7 +44,7 @@ Conventions are only learned when the samples are consistent (usually 75 to 80% 
 
 | Rule | Severity | Checks | Fix |
 |---|---|---|---|
-| OB-C01 | medium | UK vs US spelling (colour/color, organise/organize, centre/center, travelled/traveled, programme, licence and about 700 word forms). Fixable | `onbrand fix` |
+| OB-C01 | medium | UK vs US spelling (colour/color, organise/organize, centre/center, travelled/traveled, programme, licence and about 700 word forms). Also Oxford spelling (`uk-ize`): British, but with -ize. Fixable | `onbrand fix` |
 | OB-C02 | low | Oxford comma in lists ("a, b, and c" vs "a, b and c") | Add or drop the comma |
 | OB-C03 | low | Heading case (Title Case vs Sentence case), headings of 3+ words | Recase |
 | OB-C04 | low | Em dashes, spaced en dashes and double hyphens when the brand doesn't use them | Comma, colon or full stop |
@@ -65,3 +67,29 @@ Conventions are only learned when the samples are consistent (usually 75 to 80% 
 | Rule | Severity | Meaning |
 |---|---|---|
 | OB-X01 | info | Draft too short for rhythm and tone metrics. Only word and style rules ran |
+| OB-X02 | medium, high when 25%+ over | With `--channel`: the draft is over the channel's `maxChars` or `maxWords`. Channels named after a platform get its hard limit automatically: X/Twitter 280, SMS 160, Bluesky 300, Threads 500, Instagram 2,200, LinkedIn 3,000, TikTok 4,000, Google Ads headline 30 and description 90 characters |
+
+## Channels
+
+`check --channel instagram` applies that channel's profile from the kit on top of the base voice. A channel can be a plain string (guidance for writers) or an object:
+
+```json
+"channels": {
+  "Instagram": { "guide": "One idea per post.", "conventions": { "emoji": "allow" }, "maxChars": 600 },
+  "Email": { "guide": "Chattier, signed by a person.", "metrics": { "sentenceLength": { "mean": 12, "sd": 4 } } }
+}
+```
+
+## Skipping copy on purpose
+
+Quoted reviews, legal lines and partner copy shouldn't be held to your voice. In Markdown or HTML:
+
+```html
+<!-- onbrand-off -->
+> "Best coffee ever!!!" A happy customer
+<!-- onbrand-on -->
+
+<!-- onbrand-ignore OB-C05, OB-L04 -->   skips those rules for the whole file
+```
+
+`onbrand fix` leaves `onbrand-off` regions untouched too. On the command line, `--ignore OB-C07,OB-M03` does the same for every file.

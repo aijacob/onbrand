@@ -11,7 +11,7 @@ export const SCHEMA_URL = 'https://raw.githubusercontent.com/aijacob/onbrand/mai
 
 // Hand-edited fields that survive a re-learn.
 const EDITABLE = ['brand', 'description', 'audience', 'traits', 'channels', 'examples', 'tolerance'];
-const EDITABLE_LEXICON = ['avoid', 'prefer', 'allow', 'extraTerms'];
+const EDITABLE_LEXICON = ['avoid', 'prefer', 'allow', 'extraTerms', 'notTerms'];
 
 export function emptyKit(brand = '') {
   return {
@@ -25,7 +25,7 @@ export function emptyKit(brand = '') {
     tone: {},
     metrics: {},
     conventions: {},
-    lexicon: { terms: [], extraTerms: [], signatureWords: [], signaturePhrases: [], avoid: [], prefer: {}, allow: [] },
+    lexicon: { terms: [], extraTerms: [], notTerms: [], signatureWords: [], signaturePhrases: [], avoid: [], prefer: {}, allow: [] },
     channels: {},
     examples: { do: [], dont: [] },
     learnedFrom: { sources: [], words: 0, sentences: 0, date: '', confidence: 'none' },
@@ -47,8 +47,8 @@ export function learnKit(docs, { brand = '', previous = null } = {}) {
   const headings = [...new Set(docs.flatMap((d) => d.headings))];
   const kit = emptyKit(brand);
   const { metrics, counts } = learnMetrics(paragraphs);
-  const { conventions, evidence } = learnConventions(paragraphs, headings);
   const { terms, notes } = learnTerms(paragraphs, headings);
+  const { conventions, evidence } = learnConventions(paragraphs, headings, [brand, ...terms].filter(Boolean));
   const sig = learnSignature(paragraphs, terms);
 
   kit.metrics = metrics;
@@ -66,18 +66,21 @@ export function learnKit(docs, { brand = '', previous = null } = {}) {
     date: new Date().toISOString().slice(0, 10),
     confidence: confidence(counts.words),
   };
-  if (!kit.brand) kit.brand = brandFromDomain(docs, paragraphs, headings) || brandFromSite(docs) || guessBrand(terms, docs) || '';
-  if (kit.brand && /\p{Lu}/u.test(kit.brand) && !terms.some((t) => t.toLowerCase() === kit.brand.toLowerCase())) {
-    kit.lexicon.terms = [kit.brand, ...terms];
-  }
-
   if (previous) {
     for (const k of EDITABLE) if (hasContent(previous[k])) kit[k] = previous[k];
     for (const k of EDITABLE_LEXICON) if (hasContent(previous.lexicon?.[k])) kit.lexicon[k] = previous.lexicon[k];
+    if (typeof previous.lexicon?.cliches === 'boolean') kit.lexicon.cliches = previous.lexicon.cliches;
     if (brand) kit.brand = brand;
-    // Hand-set conventions win over learned ones.
-    for (const [k, v] of Object.entries(previous.conventionsOverride || {})) kit.conventions[k] = v;
-    if (previous.conventionsOverride) kit.conventionsOverride = previous.conventionsOverride;
+    if (hasContent(previous.conventionsOverride)) {
+      kit.conventionsOverride = previous.conventionsOverride;
+      Object.assign(kit.conventions, previous.conventionsOverride);
+    }
+  }
+  const dropped = new Set((kit.lexicon.notTerms || []).map((t) => t.toLowerCase()));
+  if (dropped.size) kit.lexicon.terms = kit.lexicon.terms.filter((t) => !dropped.has(t.toLowerCase()));
+  if (!kit.brand) kit.brand = brandFromDomain(docs, paragraphs, headings) || brandFromSite(docs) || guessBrand(terms, docs) || '';
+  if (kit.brand && /\p{Lu}/u.test(kit.brand) && !kit.lexicon.terms.some((t) => t.toLowerCase() === kit.brand.toLowerCase())) {
+    kit.lexicon.terms = [kit.brand, ...kit.lexicon.terms];
   }
   return kit;
 }
@@ -167,5 +170,7 @@ export function normalizeKit(raw) {
 }
 
 export function allTerms(kit) {
-  return [...new Set([...(kit.lexicon.terms || []), ...(kit.lexicon.extraTerms || [])])].filter(Boolean);
+  const dropped = new Set((kit.lexicon.notTerms || []).map((t) => String(t).toLowerCase()));
+  return [...new Set([...(kit.lexicon.terms || []), ...(kit.lexicon.extraTerms || [])])]
+    .filter((t) => typeof t === 'string' && t.trim() && !dropped.has(t.toLowerCase()));
 }

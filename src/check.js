@@ -1,8 +1,8 @@
 // Check a draft against a voice kit. Deterministic: same draft + same kit = same report.
 
-import { measure, applicable, METRICS, tone, words, sentences, round } from './fingerprint.js';
-import { spellingHits, oxfordHits, headingCase, dashHits, emojiHits, numeralHits } from './conventions.js';
-import { CLICHES, SPELLING_UK, SPELLING_US, COMMON, STOP } from './lexicon.js';
+import { measure, applicable, METRICS, tone, words, sentences, round, EMOJI } from './fingerprint.js';
+import { misspelled, oxfordHits, headingCase, properNouns, dashHits, emojiHits, numeralHits } from './conventions.js';
+import { CLICHES, COMMON, STOP } from './lexicon.js';
 import { allTerms } from './kit.js';
 
 export const POINTS = { high: 8, medium: 4, low: 2, info: 0 };
@@ -37,6 +37,7 @@ export const RULES = [
   { id: 'OB-L04', cat: 'words', sev: 'medium', title: 'Generic marketing cliche' },
   { id: 'OB-L05', cat: 'words', sev: 'info', title: 'None of the brand\'s signature words' },
   { id: 'OB-X01', cat: 'scope', sev: 'info', title: 'Draft too short for rhythm and tone checks' },
+  { id: 'OB-X02', cat: 'scope', sev: 'medium', title: 'Too long for the channel' },
 ];
 export const CATEGORIES = { rhythm: 'Rhythm', tone: 'Tone', style: 'House style', words: 'Words', scope: 'Scope' };
 const RULE = Object.fromEntries(RULES.map((r) => [r.id, r]));
@@ -70,7 +71,7 @@ function context(text, index, len, pad = 32) {
   return `${a > 0 ? '…' : ''}${text.slice(a, b).replace(/\s+/g, ' ').trim()}${b < text.length ? '…' : ''}`;
 }
 
-const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // "EdTech" also catches "Edtech", "edtech", "Ed Tech" and "Ed-Tech".
 export function termRegex(term) {
@@ -88,8 +89,178 @@ function metricExample(key, sents) {
   return null;
 }
 
-export function check(prose, kit, opts = {}) {
-  const ignore = new Set(opts.ignore || []);
+// Known hard limits, used when a channel is named after a platform and sets no limit itself.
+export const PLATFORM_LIMITS = [
+  ['google ads headline', { maxChars: 30 }],
+  ['google ads description', { maxChars: 90 }],
+  ['twitter', { maxChars: 280 }],
+  ['sms', { maxChars: 160 }],
+  ['bluesky', { maxChars: 300 }],
+  ['threads', { maxChars: 500 }],
+  ['instagram', { maxChars: 2200 }],
+  ['linkedin', { maxChars: 3000 }],
+  ['tiktok', { maxChars: 4000 }],
+];
+
+// Apply a channel profile on top of the kit. Channels can be a plain string (guidance only)
+// or an object: { guide, maxWords, maxChars, tolerance, conventions: {...}, metrics: {...} }.
+export function resolveChannel(kit, name) {
+  if (!name) return { kit, channel: null };
+  const entries = Object.entries(kit.channels || {});
+  const want = name.toLowerCase().trim();
+  const hit = entries.find(([k]) => k.toLowerCase() === want) || entries.find(([k]) => k.toLowerCase().includes(want) || want.includes(k.toLowerCase()));
+  const key = hit ? hit[0] : name;
+  const raw = hit ? hit[1] : {};
+  const spec = typeof raw === 'string' ? { guide: raw } : { ...(raw || {}) };
+  const platform = PLATFORM_LIMITS.find(([p]) => key.toLowerCase().includes(p) || (p === 'twitter' && /^x\b|\bx\b/i.test(key)));
+  if (platform) for (const [k, v] of Object.entries(platform[1])) if (spec[k] === undefined) spec[k] = v;
+  if (!hit && !platform) {
+    const known = entries.map(([k]) => k);
+    throw new Error(`no channel "${name}" in the kit${known.length ? `. Channels: ${known.join(', ')}` : ''}`);
+  }
+  const merged = {
+    ...kit,
+    conventions: { ...(kit.conventions || {}), ...(spec.conventions || {}) },
+    metrics: { ...(kit.metrics || {}) },
+    tolerance: spec.tolerance || kit.tolerance,
+  };
+  // A channel that allows what the base voice never does (emoji on Instagram) shouldn't then
+  // be scored against the base voice's zero rate for it.
+  for (const [conv, metric] of [['emoji', 'emoji'], ['exclamations', 'exclamations']]) {
+    if (spec.conventions?.[conv] === 'allow' && kit.conventions?.[conv] !== 'allow' && !spec.metrics?.[metric]) delete merged.metrics[metric];
+  }
+  for (const [k, v] of Object.entries(spec.metrics || {})) {
+    if (!METRICS[k] || !Number.isFinite(v?.mean)) continue;
+    merged.metrics[k] = { mean: v.mean, sd: Math.max(Number(v.sd) || 0, METRICS[k].floor) };
+  }
+  return { kit: merged, channel: { name: key, ...spec } };
+}
+
+// Inline controls in Markdown or HTML:
+//   <!-- onbrand-off --> ... <!-- onbrand-on -->   skip everything between (quotes, legal copy)
+//   <!-- onbrand-ignore OB-C05, OB-L04 -->        skip rules for the whole file
+// Skipped regions keep their line breaks, so line numbers stay right.
+export function applyInlineControls(content) {
+  const ignore = [];
+  let out = String(content).replace(/<!--\s*onbrand-ignore\s+([A-Za-z0-9,\s-]+?)\s*-->/g, (m, ids) => {
+    ignore.push(...ids.split(/[\s,]+/).map((x) => x.trim().toUpperCase()).filter(Boolean));
+    return m.replace(/[^\n]/g, ' ');
+  });
+  out = out.replace(/<!--\s*onbrand-(?:off|disable)\s*-->[\s\S]*?(?:<!--\s*onbrand-(?:on|enable)\s*-->|$)/g, (m) => m.replace(/[^\n]/g, ' '));
+  return { content: out, ignore };
+}
+
+// 1-based line of the first place a snippet appears in the source, or undefined.
+export function lineOf(source, needle) {
+  if (!source || !needle) return undefined;
+  let i = source.indexOf(needle);
+  if (i < 0) i = source.toLowerCase().indexOf(needle.toLowerCase());
+  if (i < 0) {
+    const ws = words(needle).slice(0, 5);
+    if (ws.length >= 2) {
+      const re = new RegExp(ws.map(escapeRe).join('[^\\p{L}\\p{N}]+(?:<[^>]*>[^\\p{L}\\p{N}]*)*'), 'iu');
+      const m = re.exec(source);
+      if (m) i = m.index;
+    }
+  }
+  if (i < 0) return undefined;
+  let line = 1;
+  for (let k = 0; k < i; k++) if (source.charCodeAt(k) === 10) line++;
+  return line;
+}
+
+function clicheHits(text, kit) {
+  if (kit.lexicon?.cliches === false) return [];
+  const allow = new Set((kit.lexicon.allow || []).map((w) => w.toLowerCase()));
+  const own = new Set([...(kit.lexicon.signatureWords || []), ...(kit.lexicon.signaturePhrases || [])].map((w) => w.toLowerCase()));
+  const found = [];
+  for (const c of new Set(CLICHES)) {
+    if (allow.has(c) || own.has(c)) continue;
+    const re = new RegExp(`(?<![\\p{L}-])${escapeRe(c).replace(/'/g, "['’]")}(?![\\p{L}-])`, 'giu');
+    let hit;
+    while ((hit = re.exec(text))) found.push({ text: hit[0], index: hit.index });
+  }
+  return found.sort((a, b) => a.index - b.index);
+}
+
+function listHits(text, list) {
+  const out = [];
+  for (const w of list || []) {
+    if (!w) continue;
+    const re = new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(String(w))}(?![\\p{L}\\p{N}])`, 'giu');
+    let a;
+    while ((a = re.exec(text))) out.push({ text: a[0], index: a.index, word: w });
+  }
+  return out.sort((a, b) => a.index - b.index);
+}
+
+function termHits(text, kit) {
+  const out = [];
+  const spans = [];
+  for (const term of [...allTerms(kit)].sort((a, b) => b.length - a.length)) {
+    const plainWord = COMMON.has(term.toLowerCase()) || STOP.has(term.toLowerCase());
+    const re = termRegex(term);
+    let t;
+    while ((t = re.exec(text))) {
+      const start = t.index;
+      const end = start + t[0].length;
+      if (spans.some(([a, b]) => start < b && end > a)) continue;
+      spans.push([start, end]);
+      if (t[0] === term) continue;
+      if (plainWord && t[0] === t[0].toLowerCase()) continue;
+      out.push({ text: t[0], term, index: start });
+    }
+  }
+  return out.sort((a, b) => a.index - b.index);
+}
+
+// The paragraphs that drift most: long-winded, hard to read or full of stock phrases.
+function hotspots(paragraphs, kit, tol, source) {
+  const keys = ['sentenceLength', 'readingGrade', 'longWords', 'passive', 'adverbs'];
+  const out = [];
+  for (const p of paragraphs) {
+    const nw = words(p).length;
+    if (nw < 25) continue;
+    const mp = measure([p]);
+    const reasons = [];
+    let score = 0;
+    for (const k of keys) {
+      const t = kit.metrics?.[k];
+      if (!t) continue;
+      if (k === 'passive' && mp.counts.sentences < 2) continue;
+      const x = mp.values[k];
+      const z = Math.abs(x - t.mean) / t.sd;
+      if (z <= tol + 0.5) continue;
+      score += z - tol;
+      const label = {
+        sentenceLength: `sentences average ${fmt(x)} words (brand ${fmt(t.mean)})`,
+        readingGrade: `reading grade ${fmt(x)} (brand ${fmt(t.mean)})`,
+        longWords: `${fmt(x)}% long words (brand ${fmt(t.mean)}%)`,
+        passive: `${fmt(x)}% passive sentences (brand ${fmt(t.mean)}%)`,
+        adverbs: `${fmt(x)} -ly adverbs per 100 words (brand ${fmt(t.mean)})`,
+      }[k];
+      reasons.push({ z, label, dir: x > t.mean ? 'high' : 'low' });
+    }
+    const cl = clicheHits(p, kit);
+    const av = listHits(p, kit.lexicon.avoid);
+    if (cl.length) { score += cl.length * 1.5; reasons.push({ z: 99, label: `stock phrases: ${[...new Set(cl.map((c) => c.text.toLowerCase()))].slice(0, 4).join(', ')}` }); }
+    if (av.length) { score += av.length * 1.5; reasons.push({ z: 98, label: `avoid words: ${[...new Set(av.map((c) => c.text.toLowerCase()))].slice(0, 4).join(', ')}` }); }
+    if (score >= 1) {
+      out.push({
+        line: lineOf(source, p.slice(0, 60)),
+        excerpt: p.length > 110 ? `${p.slice(0, 110).trim()}…` : p,
+        score: round(score, 1),
+        reasons: reasons.sort((a, b) => b.z - a.z).slice(0, 3).map((r) => r.label),
+      });
+    }
+  }
+  return out.sort((a, b) => b.score - a.score).slice(0, 3);
+}
+
+export function check(prose, kitIn, opts = {}) {
+  const { kit, channel } = resolveChannel(kitIn, opts.channel);
+  const ignore = new Set((opts.ignore || []).map((x) => String(x).toUpperCase()));
+  const source = opts.source || '';
   const paragraphs = prose.paragraphs;
   const headings = prose.headings || [];
   const text = paragraphs.join('\n\n');
@@ -97,14 +268,17 @@ export function check(prose, kit, opts = {}) {
   const m = measure(paragraphs);
   const findings = [];
   const passed = [];
-  const tol = opts.tolerance || kit.tolerance || 1.5;
+  const tol = Number(opts.tolerance) || kit.tolerance || 1.5;
   const conv = kit.conventions || {};
   const push = (id, detail, extra = {}) => {
     if (ignore.has(id)) return;
     const r = RULE[id];
     const severity = extra.severity || r.sev;
-    findings.push({ id, category: r.cat, severity, points: POINTS[severity], title: r.title, detail, ...extra, severity });
+    const { needle, ...rest } = extra;
+    const line = rest.line ?? lineOf(source, needle);
+    findings.push({ id, category: r.cat, severity, points: POINTS[severity], title: r.title, detail, ...rest, severity, ...(line ? { line } : {}) });
   };
+  const pass = (id) => { if (!ignore.has(id)) passed.push(id); };
 
   // Metric drift
   const metricResults = {};
@@ -117,132 +291,111 @@ export function check(prose, kit, opts = {}) {
     if (key === 'exclamations' && conv.exclamations === 'avoid') continue;
     if (key === 'emoji' && conv.emoji === 'avoid') continue;
     const x = m.values[key];
-    const z = Math.abs(x - target.mean) / target.sd;
+    const sd = Math.max(target.sd || 0, METRICS[key].floor);
+    const z = Math.abs(x - target.mean) / sd;
     const dir = x > target.mean ? 'high' : 'low';
     measured++;
-    metricResults[key] = { value: x, target: target.mean, sd: target.sd, z: round(z, 2), dir };
-    if (z <= tol) { inRange++; passed.push(rule.id); continue; }
+    metricResults[key] = { value: x, target: target.mean, sd, z: round(z, 2), dir, inRange: z <= tol };
+    if (z <= tol) { inRange++; pass(rule.id); continue; }
     let severity = z > tol * 2.4 ? 'high' : z > tol * 1.5 ? 'medium' : 'low';
     if (severity === 'high' && !METRICS[key].core) severity = 'medium';
-    const lo = Math.max(0, target.mean - tol * target.sd);
-    const hi = target.mean + tol * target.sd;
+    const lo = Math.max(0, target.mean - tol * sd);
+    const hi = target.mean + tol * sd;
     const advice = ADVICE[key][dir === 'high' ? 0 : 1];
     const ex = dir === 'high' ? metricExample(key, m.sentences) : null;
     push(rule.id, `${fmt(x)} ${METRICS[key].unit}. Brand range ${fmt(lo)} to ${fmt(hi)}. ${advice}`, {
-      severity, metric: key, value: x, target: target.mean, direction: dir, example: ex ? ex.slice(0, 220) : undefined,
+      severity, metric: key, value: x, target: target.mean, direction: dir, example: ex ? ex.slice(0, 220) : undefined, needle: ex,
     });
   }
-  const metricKeys = Object.keys(kit.metrics || {});
-  if (metricKeys.length && measured === 0) {
-    push('OB-X01', `${m.counts.words} words, ${m.counts.sentences} sentences. Only word, spelling and style rules ran. Rhythm and tone need about 60 words.`);
+  if (Object.keys(kit.metrics || {}).length && measured === 0 && m.counts.words > 0) {
+    push('OB-X01', `${m.counts.words} words, ${m.counts.sentences} sentence${m.counts.sentences === 1 ? '' : 's'}. Only word, spelling and style rules ran. Rhythm and tone need about 60 words.`);
+  }
+
+  // Channel length
+  if (channel && (channel.maxWords || channel.maxChars)) {
+    const chars = [...fullText.replace(/\n\n/g, '\n')].length;
+    const over = [];
+    if (channel.maxChars && chars > channel.maxChars) over.push(`${chars} characters, limit ${channel.maxChars}`);
+    if (channel.maxWords && m.counts.words > channel.maxWords) over.push(`${m.counts.words} words, limit ${channel.maxWords}`);
+    if (over.length) push('OB-X02', `${channel.name}: ${over.join('; ')}. Cut to the one point that matters.`, { severity: channel.maxChars && chars > channel.maxChars * 1.25 ? 'high' : 'medium' });
+    else pass('OB-X02');
   }
 
   // Conventions
-  if (conv.spelling === 'uk' || conv.spelling === 'us') {
-    const hits = spellingHits(fullText);
-    const wrong = conv.spelling === 'uk' ? hits.us : hits.uk.filter((w) => SPELLING_UK.get(w.toLowerCase()));
-    const list = conv.spelling === 'uk'
-      ? wrong.map((w) => `${w} → ${matchCase(w, SPELLING_US.get(w.toLowerCase()).uk)}`)
-      : wrong.map((w) => `${w} → ${matchCase(w, SPELLING_UK.get(w.toLowerCase()).us)}`);
-    if (list.length) push('OB-C01', `Brand spells ${conv.spelling === 'uk' ? 'British' : 'American'} English: ${uniq(list).slice(0, 8).join(', ')}.`, { occurrences: list.length, fixable: true });
-    else passed.push('OB-C01');
+  if (['uk', 'us', 'uk-ize'].includes(conv.spelling)) {
+    const hits = misspelled(fullText, conv.spelling);
+    const list = hits.map((h) => `${h.word} → ${matchCase(h.word, h.to)}`);
+    const name = { uk: 'British English', us: 'American English', 'uk-ize': 'British English with -ize (Oxford spelling)' }[conv.spelling];
+    if (list.length) push('OB-C01', `Brand spells ${name}: ${uniq(list).slice(0, 8).join(', ')}.`, { occurrences: list.length, fixable: true, needle: hits[0].word });
+    else pass('OB-C01');
   }
   if (typeof conv.oxfordComma === 'boolean') {
     const ox = oxfordHits(text);
     const bad = conv.oxfordComma ? ox.without : ox.withComma;
-    if (bad.length) push('OB-C02', `${conv.oxfordComma ? 'Add' : 'Drop'} the comma before "and"/"or" in lists: "${bad[0]}".`, { occurrences: bad.length });
-    else passed.push('OB-C02');
+    if (bad.length) push('OB-C02', `${conv.oxfordComma ? 'Add' : 'Drop'} the comma before "and"/"or" in lists: "${bad[0]}".`, { occurrences: bad.length, needle: bad[0] });
+    else pass('OB-C02');
   }
-  if (conv.headingCase) {
-    const bad = headings.filter((h) => { const c = headingCase(h); return c && c !== conv.headingCase; });
-    if (bad.length) push('OB-C03', `Brand uses ${conv.headingCase} case for headings: "${bad[0]}".`, { occurrences: bad.length });
-    else passed.push('OB-C03');
+  if (conv.headingCase === 'title' || conv.headingCase === 'sentence') {
+    const proper = properNouns(paragraphs, allTerms(kit));
+    const bad = headings.filter((h) => { const c = headingCase(h, proper); return c && c !== conv.headingCase; });
+    if (bad.length) push('OB-C03', `Brand uses ${conv.headingCase} case for headings: "${bad[0]}"${bad.length > 1 ? ` and ${bad.length - 1} more` : ''}.`, { occurrences: bad.length, needle: bad[0] });
+    else if (headings.length) pass('OB-C03');
   }
   if (conv.dashes === 'avoid') {
+    const re = /—|\s–\s|\s--\s/;
     const n = dashHits(fullText);
     if (n) {
-      const i = fullText.search(/—|\s–\s|\s--\s/);
-      push('OB-C04', `${n} dash${n > 1 ? 'es' : ''}. The brand uses commas, colons or full stops instead: "${context(fullText, i, 1, 28)}"`, { occurrences: n });
-    } else passed.push('OB-C04');
+      const i = fullText.search(re);
+      const ctx = context(fullText, i, 1, 28);
+      push('OB-C04', `${n} dash${n > 1 ? 'es' : ''}. The brand uses commas, colons or full stops instead: "${ctx}"`, { occurrences: n, needle: ctx.replace(/^…|…$/g, '').split(/—|–|--/)[0].trim() });
+    } else pass('OB-C04');
   }
   if (conv.exclamations === 'avoid') {
     const n = (fullText.match(/!/g) || []).length;
-    if (n) push('OB-C05', `${n} exclamation mark${n > 1 ? 's' : ''}. The brand never uses them. Let the words carry it.`, { occurrences: n });
-    else passed.push('OB-C05');
+    const first = m.sentences.find((s) => s.includes('!')) || headings.find((h) => h.includes('!'));
+    if (n) push('OB-C05', `${n} exclamation mark${n > 1 ? 's' : ''}. The brand never uses them. Let the words carry it.`, { occurrences: n, needle: first });
+    else pass('OB-C05');
   }
   if (conv.emoji === 'avoid') {
-    const n = emojiHits(fullText);
-    if (n) push('OB-C06', `${n} emoji. The brand does not use them.`, { occurrences: n });
-    else passed.push('OB-C06');
+    const all = fullText.match(EMOJI) || [];
+    if (all.length) push('OB-C06', `${all.length} emoji (${uniq(all).slice(0, 6).join(' ')}). The brand does not use them.`, { occurrences: all.length, needle: all[0] });
+    else pass('OB-C06');
   }
   if (conv.numerals === 'digits' || conv.numerals === 'words') {
     const nm = numeralHits(text);
     const bad = conv.numerals === 'digits' ? nm.spelled : nm.digits;
-    if (bad) push('OB-C07', `Brand writes small numbers as ${conv.numerals === 'digits' ? 'digits ("3 classes")' : 'words ("three classes")'}. Found ${bad} the other way.`, { occurrences: bad });
-    else passed.push('OB-C07');
+    if (bad) push('OB-C07', `Brand writes small numbers as ${conv.numerals === 'digits' ? 'digits ("3 classes")' : 'words ("three classes")'}. Found ${bad} the other way.`, { occurrences: bad, needle: (conv.numerals === 'digits' ? nm.spelledList : nm.digitList)?.[0] });
+    else pass('OB-C07');
   }
 
   // Lexicon
-  const terms = allTerms(kit);
-  const termIssues = [];
-  const spans = [];
-  for (const term of [...terms].sort((a, b) => b.length - a.length)) {
-    const re = termRegex(term);
-    const plainWord = COMMON.has(term.toLowerCase()) || STOP.has(term.toLowerCase());
-    let t;
-    while ((t = re.exec(fullText))) {
-      const start = t.index;
-      const end = start + t[0].length;
-      if (spans.some(([a, b]) => start >= a && end <= b)) continue;
-      spans.push([start, end]);
-      if (t[0] === term) continue;
-      if (plainWord && t[0] === t[0].toLowerCase()) continue;
-      termIssues.push(`${t[0]} → ${term}`);
-    }
-  }
-  if (termIssues.length) push('OB-L01', `Write brand terms exactly: ${uniq(termIssues).slice(0, 8).join(', ')}.`, { occurrences: termIssues.length, fixable: true });
-  else if (terms.length) passed.push('OB-L01');
+  const tHits = termHits(fullText, kit);
+  if (tHits.length) push('OB-L01', `Write brand terms exactly: ${uniq(tHits.map((t) => `${t.text} → ${t.term}`)).slice(0, 8).join(', ')}.`, { occurrences: tHits.length, fixable: true, needle: tHits[0].text });
+  else if (allTerms(kit).length) pass('OB-L01');
 
-  const allow = new Set((kit.lexicon.allow || []).map((w) => w.toLowerCase()));
-  const own = new Set([...(kit.lexicon.signatureWords || []), ...(kit.lexicon.signaturePhrases || [])].map((w) => w.toLowerCase()));
-  const avoidHits = [];
-  for (const w of kit.lexicon.avoid || []) {
-    const re = new RegExp(`\\b${escapeRe(w)}\\b`, 'gi');
-    let a;
-    while ((a = re.exec(fullText))) avoidHits.push(`"${context(fullText, a.index, a[0].length, 24)}"`);
-  }
-  if (avoidHits.length) push('OB-L02', `${avoidHits.length} use${avoidHits.length > 1 ? 's' : ''} of words the brand avoids: ${avoidHits.slice(0, 4).join(' · ')}`, { occurrences: avoidHits.length });
-  else if ((kit.lexicon.avoid || []).length) passed.push('OB-L02');
+  const avoidHits = listHits(fullText, kit.lexicon.avoid);
+  if (avoidHits.length) push('OB-L02', `${avoidHits.length} use${avoidHits.length > 1 ? 's' : ''} of words the brand avoids: ${avoidHits.slice(0, 4).map((a) => `"${context(fullText, a.index, a.text.length, 24)}"`).join(' · ')}`, { occurrences: avoidHits.length, needle: avoidHits[0].text });
+  else if ((kit.lexicon.avoid || []).length) pass('OB-L02');
 
   const preferHits = [];
   for (const [use, instead] of Object.entries(kit.lexicon.prefer || {})) {
-    for (const w of [].concat(instead)) {
-      const re = new RegExp(`\\b${escapeRe(w)}\\b`, 'gi');
-      let p;
-      while ((p = re.exec(fullText))) preferHits.push(`${p[0]} → ${matchCase(p[0], use)}`);
-    }
+    for (const h of listHits(fullText, [].concat(instead))) preferHits.push({ ...h, use });
   }
-  if (preferHits.length) push('OB-L03', `Use the brand's words: ${uniq(preferHits).slice(0, 8).join(', ')}.`, { occurrences: preferHits.length, fixable: true });
-  else if (Object.keys(kit.lexicon.prefer || {}).length) passed.push('OB-L03');
+  preferHits.sort((a, b) => a.index - b.index);
+  if (preferHits.length) push('OB-L03', `Use the brand's words: ${uniq(preferHits.map((p) => `${p.text} → ${matchCase(p.text, p.use)}`)).slice(0, 8).join(', ')}.`, { occurrences: preferHits.length, fixable: true, needle: preferHits[0].text });
+  else if (Object.keys(kit.lexicon.prefer || {}).length) pass('OB-L03');
 
   if (kit.lexicon.cliches !== false) {
-    const found = [];
-    for (const c of CLICHES) {
-      if (allow.has(c) || own.has(c)) continue;
-      const re = new RegExp(`(?<![\\p{L}-])${escapeRe(c).replace(/'/g, "['’]")}(?![\\p{L}-])`, 'giu');
-      const hit = re.exec(fullText);
-      if (hit) found.push(hit[0].toLowerCase());
-    }
-    if (found.length) push('OB-L04', `Reads like every other brand: ${uniq(found).slice(0, 8).map((w) => `"${w}"`).join(', ')}. Say the specific thing instead.`, { occurrences: found.length });
-    else passed.push('OB-L04');
+    const found = clicheHits(fullText, kit);
+    if (found.length) push('OB-L04', `Reads like every other brand: ${uniq(found.map((f) => f.text.toLowerCase())).slice(0, 8).map((w) => `"${w}"`).join(', ')}. Say the specific thing instead.`, { occurrences: found.length, needle: found[0].text });
+    else pass('OB-L04');
   }
 
   const sig = kit.lexicon.signatureWords || [];
   if (sig.length >= 5 && m.counts.words >= 150) {
     const lower = new Set(words(fullText).map((w) => w.toLowerCase()));
-    const used = sig.filter((w) => lower.has(w));
-    if (!used.length) push('OB-L05', `None of the brand's own words appear. It often says: ${sig.slice(0, 8).join(', ')}.`);
-    else passed.push('OB-L05');
+    if (!sig.some((w) => lower.has(w))) push('OB-L05', `None of the brand's own words appear. It often says: ${sig.slice(0, 8).join(', ')}.`);
+    else pass('OB-L05');
   }
 
   const order = { high: 0, medium: 1, low: 2, info: 3 };
@@ -250,14 +403,17 @@ export function check(prose, kit, opts = {}) {
   const score = Math.max(0, 100 - findings.reduce((s, f) => s + f.points, 0));
   const draftTone = tone(m.values);
   const toneDelta = {};
-  for (const [k, v] of Object.entries(draftTone)) {
-    const b = kit.tone?.[k];
-    if (v !== null && b !== null && b !== undefined && measured > 0) toneDelta[k] = { draft: v, brand: b, delta: v - b };
+  if (measured > 0) {
+    for (const [k, v] of Object.entries(draftTone)) {
+      const b = kit.tone?.[k];
+      if (v !== null && b !== null && b !== undefined) toneDelta[k] = { draft: v, brand: b, delta: v - b };
+    }
   }
 
   return {
     target: opts.target || '',
     brand: kit.brand || '',
+    channel: channel ? channel.name : undefined,
     score,
     grade: grade(score),
     verdict: verdict(score),
@@ -270,9 +426,10 @@ export function check(prose, kit, opts = {}) {
       metricsInRange: inRange,
       metricsMeasured: measured,
     },
-    facts: { words: m.counts.words, sentences: m.counts.sentences, paragraphs: m.counts.paragraphs, headings: headings.length },
+    facts: { words: m.counts.words, sentences: m.counts.sentences, paragraphs: m.counts.paragraphs, headings: headings.length, characters: [...fullText].length },
     tone: toneDelta,
     metrics: metricResults,
+    hotspots: m.counts.words >= 120 ? hotspots(paragraphs, kit, tol, source) : [],
     findings,
     passed,
   };

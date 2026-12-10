@@ -7,7 +7,8 @@ const CALENDAR = new Set(['monday', 'tuesday', 'wednesday', 'thursday', 'friday'
 const strip = (w) => w.replace(/['’]s$/i, '').replace(/['’]$/, '');
 const SURNAME = /^(Mc|Mac|O['’]|De|Di|Da|Du|La|Le|Van|Von|St)\p{Lu}/u;
 const hasInnerCap = (w) => !SURNAME.test(w) && (/\p{Ll}\p{Lu}/u.test(w) || /^\p{Lu}{2,}\p{Ll}{2,}/u.test(w));
-const isAcronym = (w) => /^\p{Lu}{2,6}\d*$/u.test(w) && w !== 'OK';
+const NOT_ACRONYM = new Set(['OK', 'AM', 'PM', 'FAQ', 'FAQS', 'TV', 'ID', 'PS', 'PPS', 'ETA', 'ASAP', 'FYI', 'DIY', 'RSVP', 'TBC', 'TBD', 'NB', 'VS', 'AKA', 'ETC']);
+const isAcronym = (w) => /^\p{Lu}{2,6}\d*$/u.test(w) && !NOT_ACRONYM.has(w);
 const isCap = (w) => /^\p{Lu}\p{Ll}+$/u.test(w);
 
 export function learnTerms(paragraphs, headings) {
@@ -82,7 +83,8 @@ export function learnTerms(paragraphs, headings) {
     }
     if (kind === 'acronym' && /^[A-Z]+$/.test(canon) && COMMON.has(k) && top / total < 0.9) continue; // SHOUTING
     if (top / total < 0.75) {
-      notes.push(`"${k}" is written ${[...m.entries()].map(([r, c]) => `${r} (${c})`).join(', ')} in the samples. Pick one and add it to lexicon.terms.`);
+      if (total < 3 || k.length < 3 || notes.length >= 5) continue;
+      notes.push(`"${k}" is written ${[...m.entries()].map(([r, c]) => `${r} (${c})`).join(', ')} in the samples. Pick one and add it to lexicon.extraTerms; onbrand will then flag the other spellings.`);
       continue;
     }
     terms.push({ term: canon, count: total, rank: kind === 'name' ? 2 : kind === 'acronym' ? 1 : 0 });

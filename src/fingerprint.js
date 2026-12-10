@@ -7,7 +7,7 @@ import {
 
 const ABBR = /\b(e\.g|i\.e|etc|vs|mr|mrs|ms|dr|st|no|approx|inc|ltd|co|jr|sr|u\.s|u\.k|a\.m|p\.m)\./gi;
 const WORD = /[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu;
-const EMOJI = /\p{Extended_Pictographic}/gu;
+export const EMOJI = /\p{Emoji_Presentation}|\p{Extended_Pictographic}\uFE0F/gu;
 
 export function words(text) {
   return (String(text).match(WORD) || []).map((w) => w.replace(/['’]$/, ''));
@@ -30,6 +30,7 @@ export function syllables(word) {
   return Math.max(1, groups ? groups.length : 1);
 }
 
+const WE = new Set(['we', 'our', 'ours', 'us', 'ourselves', "we're", "we've", "we'll", "we'd", 'we’re', 'we’ve', 'we’ll', 'we’d']);
 const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 const sd = (xs) => {
   if (xs.length < 2) return 0;
@@ -104,7 +105,7 @@ export function measure(paragraphs) {
     longWords: round((ws.filter((w) => syllables(w) >= 3).length / n) * 100, 1),
     contractions: per100((text.match(PRONOUN_CONTRACTIONS) || []).length),
     youRate: per100(count(new Set(['you', 'your', 'yours', 'yourself', 'yourselves', "you're", "you've", "you'll", "you'd", 'you’re', 'you’ve', 'you’ll', 'you’d']))),
-    weRate: per100(count(new Set(['we', 'our', 'ours', 'us', 'ourselves', "we're", "we've", "we'll", "we'd", 'we’re', 'we’ve', 'we’ll', 'we’d']))),
+    weRate: per100(ws.filter((w) => w !== 'US' && WE.has(w.toLowerCase())).length),
     iRate: per100(ws.filter((w) => /^(I|me|my|mine|myself|I['’](m|ve|ll|d))$/.test(w)).length),
     exclamations: pctS(sents.filter((s) => /!/.test(s)).length),
     questions: pctS(sents.filter((s) => /\?/.test(s)).length),

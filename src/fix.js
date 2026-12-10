@@ -1,7 +1,7 @@
 // Safe, mechanical fixes only: brand term casing, spelling variant and preferred words.
 // Anything that needs judgment (tone, rhythm, cliches) is left for a human or the skill.
 
-import { SPELLING_UK, SPELLING_US, COMMON, STOP } from './lexicon.js';
+import { respell, COMMON, STOP } from './lexicon.js';
 import { allTerms } from './kit.js';
 import { termRegex, matchCase } from './check.js';
 
@@ -18,12 +18,9 @@ function fixText(text, kit, changes) {
     });
   }
   const conv = kit.conventions || {};
-  if (conv.spelling === 'uk' || conv.spelling === 'us') {
+  if (['uk', 'us', 'uk-ize'].includes(conv.spelling)) {
     out = out.replace(/[\p{L}][\p{L}'’-]*/gu, (w) => {
-      const lw = w.toLowerCase();
-      let to = null;
-      if (conv.spelling === 'uk' && SPELLING_US.has(lw)) to = SPELLING_US.get(lw).uk;
-      if (conv.spelling === 'us' && SPELLING_UK.has(lw)) to = SPELLING_UK.get(lw).us;
+      const to = respell(w, conv.spelling);
       if (!to) return w;
       const fixed = matchCase(w, to);
       changes.push(`${w} → ${fixed}`);
@@ -43,15 +40,20 @@ function fixText(text, kit, changes) {
 }
 
 // For HTML, only touch text between tags, never attributes, scripts or styles.
+// Regions wrapped in <!-- onbrand-off --> ... <!-- onbrand-on --> are left exactly as they are.
 export function fix(content, kit, kind = '') {
   const changes = [];
-  if (kind === 'html' || /<(p|div|h[1-6]|section|span)\b/i.test(content)) {
-    const parts = content.split(/(<script\b[\s\S]*?<\/script>|<style\b[\s\S]*?<\/style>|<[^>]+>)/i);
-    const out = parts.map((p, i) => (i % 2 === 1 ? p : fixText(p, kit, changes))).join('');
-    return { content: out, changes };
-  }
-  // Markdown and text: leave fenced code, inline code and link targets alone.
-  const parts = content.split(/(```[\s\S]*?```|`[^`]*`|\]\([^)]*\)|https?:\/\/\S+)/);
-  const out = parts.map((p, i) => (i % 2 === 1 ? p : fixText(p, kit, changes))).join('');
+  const regions = String(content).split(/(<!--\s*onbrand-(?:off|disable)\s*-->[\s\S]*?(?:<!--\s*onbrand-(?:on|enable)\s*-->|$))/);
+  const isHtml = kind === 'html' || (kind !== 'md' && kind !== 'txt' && /<(p|div|h[1-6]|section|span)\b/i.test(content));
+  const out = regions.map((r, j) => {
+    if (j % 2 === 1) return r;
+    if (isHtml) {
+      const parts = r.split(/(<script\b[\s\S]*?<\/script>|<style\b[\s\S]*?<\/style>|<!--[\s\S]*?-->|<[^>]+>)/i);
+      return parts.map((p, i) => (i % 2 === 1 ? p : fixText(p, kit, changes))).join('');
+    }
+    // Markdown and text: leave front matter, fenced code, inline code, comments and link targets alone.
+    const parts = r.split(/(^---\n[\s\S]*?\n---\n|```[\s\S]*?```|~~~[\s\S]*?~~~|`[^`\n]*`|<!--[\s\S]*?-->|<[^>\n]+>|\]\([^)]*\)|https?:\/\/\S+)/);
+    return parts.map((p, i) => (i % 2 === 1 ? p : fixText(p, kit, changes))).join('');
+  }).join('');
   return { content: out, changes };
 }

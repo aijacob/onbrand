@@ -46,7 +46,7 @@ Home brewers in the UK who care about fresh beans but do not want a lecture. Mos
 - Sentence case for headings.
 - No dashes. Use a comma, colon or full stop.
 - Small numbers as digits ("3 classes").
-- Write brand terms exactly: Fernwood, Mill Lane, SlowDrip, Night Shift, Roastery Club, Mara, Priya, Rwanda.
+- Write brand terms exactly: Fernwood, Mill Lane, SlowDrip, Night Shift, Roastery Club.
 - Never use: artisan, artisanal, premium, indulge, barista-quality.
 - Say "members", not "subscribers".
 - Say "single origin", not "single-origin coffee".
@@ -55,7 +55,7 @@ Home brewers in the UK who care about fresh beans but do not want a lecture. Mos
 
 ## Our words
 
-**Brand terms, exactly as written:** `Fernwood` `Mill Lane` `SlowDrip` `Night Shift` `Roastery Club` `Mara` `Priya` `Rwanda`
+**Brand terms, exactly as written:** `Fernwood` `Mill Lane` `SlowDrip` `Night Shift` `Roastery Club`
 
 **Words we reach for:** coffee, beans, roast, tastes, grind, brew, taste, pick, filter, cafetière, chocolate, date, flavour, fresh, kettle, weeks, choose, espresso, farm, fridge, members, minutes, morning, origin, post
 
@@ -75,7 +75,7 @@ Home brewers in the UK who care about fresh beans but do not want a lecture. Mos
 |---|---|
 | Website | The full voice. Short paragraphs, real details, one clear next step. |
 | Newsletter | Chattier. Open with something that happened at the roastery. Sign off with first names. |
-| Instagram | One idea per post. Lead with the coffee or the people, not the offer. No hashtag walls. |
+| Instagram | One idea per post. Lead with the coffee or the people, not the offer. No hashtag walls. Max 600 characters. Emoji are fine. |
 | Packaging | Fewest words possible. Farm, flavour notes, roast date, brew tip. |
 | Customer emails | Answer first, apologise once if we got it wrong, then fix it. No templates. |
 
@@ -128,6 +128,13 @@ A small coffee roaster that talks like the person behind the counter: warm, plai
 Audience: Home brewers in the UK who care about fresh beans but do not want a lecture. Most use a cafetière. Many are new to speciality coffee.
 Personality: Warm, not gushy; Plain-spoken, not dumbed down; Dry and a bit cheeky, not sarcastic; Specific (farms, dates, grams), not technical for its own sake; Confident, not salesy.
 
+By channel:
+- Website: The full voice. Short paragraphs, real details, one clear next step.
+- Newsletter: Chattier. Open with something that happened at the roastery. Sign off with first names.
+- Instagram: One idea per post. Lead with the coffee or the people, not the offer. No hashtag walls. Max 600 characters. Emoji are fine.
+- Packaging: Fewest words possible. Farm, flavour notes, roast date, brew tip.
+- Customer emails: Answer first, apologise once if we got it wrong, then fix it. No templates.
+
 Rules:
 - Keep sentences around 9 words (mostly 6 to 12).
 - Write for a reading grade of about 3: plain words, no jargon.
@@ -144,7 +151,7 @@ Rules:
 - Sentence case for headings.
 - No dashes. Use a comma, colon or full stop.
 - Small numbers as digits ("3 classes").
-- Write brand terms exactly: Fernwood, Mill Lane, SlowDrip, Night Shift, Roastery Club, Mara, Priya, Rwanda.
+- Write brand terms exactly: Fernwood, Mill Lane, SlowDrip, Night Shift, Roastery Club.
 - Never use: artisan, artisanal, premium, indulge, barista-quality.
 - Say "members", not "subscribers".
 - Say "single origin", not "single-origin coffee".

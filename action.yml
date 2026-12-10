@@ -1,5 +1,5 @@
 name: onbrand brand voice check
-description: Brand voice kit. Scores Markdown, HTML and text against your learned brand voice. Fails CI on off-brand copy.
+description: Brand voice kit. Scores Markdown, HTML, text, Word and PowerPoint copy against your learned brand voice and annotates the PR.
 author: Athul Iyju Jacob
 branding:
   icon: mic
@@ -18,7 +18,11 @@ inputs:
     required: false
     default: '0'
   fail-on:
-    description: Fail on any finding at this severity or worse. One of "high", "medium", or empty.
+    description: Fail on any finding at this severity or worse. One of "high", "medium", "low", or empty.
+    required: false
+    default: ''
+  channel:
+    description: Channel profile from the kit to apply (for example "instagram" or "email"). Empty uses the base voice.
     required: false
     default: ''
   tolerance:
@@ -49,12 +53,14 @@ runs:
         OB_MIN: ${{ inputs.min-score }}
         OB_FAIL_ON: ${{ inputs.fail-on }}
         OB_TOL: ${{ inputs.tolerance }}
+        OB_CHANNEL: ${{ inputs.channel }}
         OB_IGNORE: ${{ inputs.ignore }}
       run: |
         args=(--min-score "$OB_MIN")
         [ -n "$OB_KIT" ] && args+=(--kit "$OB_KIT")
         [ -n "$OB_FAIL_ON" ] && args+=(--fail-on "$OB_FAIL_ON")
         [ -n "$OB_TOL" ] && args+=(--tolerance "$OB_TOL")
+        [ -n "$OB_CHANNEL" ] && args+=(--channel "$OB_CHANNEL")
         [ -n "$OB_IGNORE" ] && args+=(--ignore "$OB_IGNORE")
         set -f
         read -r -a targets <<< "$OB_FILES"
