@@ -1,5 +1,5 @@
 name: onbrand brand voice check
-description: Brand voice kit. Scores Markdown, HTML, text, Word and PowerPoint copy against your learned brand voice and annotates the PR.
+description: Brand voice kit. Scores Markdown, HTML, text, Word and PowerPoint copy against your learned voice. Annotates PRs.
 author: Athul Iyju Jacob
 branding:
   icon: mic
