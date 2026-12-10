@@ -1,6 +1,6 @@
 {
   "name": "onbrand",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Brand voice kit. Learn how your brand writes from your best copy, then score every draft against it: rhythm, tone, house style, brand terms and cliches. Zero dependencies. CLI, GitHub Action and Claude skill.",
   "type": "module",
   "bin": {
@@ -15,7 +15,8 @@
     "src",
     "SKILL.md",
     "references",
-    "schema.json"
+    "schema.json",
+    ".pre-commit-hooks.yaml"
   ],
   "scripts": {
     "test": "node --test"
@@ -35,7 +36,10 @@
     "claude-skill",
     "agent-skill",
     "github-action",
-    "ai-writing"
+    "ai-writing",
+    "mcp",
+    "sarif",
+    "pre-commit"
   ],
   "author": "Athul Iyju Jacob (https://athuliyjujacob.com)",
   "license": "MIT",

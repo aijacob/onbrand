@@ -11,7 +11,7 @@ export const KIT_FILES = ['onbrand.json', '.onbrand.json', 'brand-voice.json'];
 export const SCHEMA_URL = 'https://raw.githubusercontent.com/aijacob/onbrand/main/schema.json';
 
 // Hand-edited fields that survive a re-learn.
-const EDITABLE = ['brand', 'description', 'audience', 'traits', 'channels', 'examples', 'tolerance'];
+const EDITABLE = ['brand', 'description', 'audience', 'traits', 'channels', 'paths', 'examples', 'tolerance'];
 const EDITABLE_LEXICON = ['avoid', 'prefer', 'allow', 'extraTerms', 'notTerms'];
 
 export function emptyKit(brand = '') {
@@ -28,6 +28,7 @@ export function emptyKit(brand = '') {
     conventions: {},
     lexicon: { terms: [], extraTerms: [], notTerms: [], signatureWords: [], signaturePhrases: [], avoid: [], prefer: {}, allow: [] },
     channels: {},
+    paths: {},
     examples: { do: [], dont: [] },
     learnedFrom: { sources: [], words: 0, sentences: 0, date: '', confidence: 'none' },
     notes: [],
@@ -166,7 +167,13 @@ export async function findKit(explicit) {
   return null;
 }
 
+// A kit can be a local file or a URL, so a whole team can share one kit.
 export async function loadKit(path) {
+  if (/^https?:\/\//i.test(path)) {
+    const res = await fetch(path, { headers: { accept: 'application/json' }, redirect: 'follow' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return normalizeKit(JSON.parse(await res.text()));
+  }
   const raw = JSON.parse(await readFile(path, 'utf8'));
   return normalizeKit(raw);
 }
@@ -183,6 +190,7 @@ export function normalizeKit(input) {
   kit.examples = { do: list(raw.examples?.do).map(String), dont: list(raw.examples?.dont).map(String) };
   kit.traits = list(raw.traits).map((t) => (typeof t === 'string' ? { is: t, not: '' } : t)).filter((t) => t && typeof t === 'object');
   if (!kit.channels || typeof kit.channels !== 'object' || Array.isArray(kit.channels)) kit.channels = {};
+  if (!kit.paths || typeof kit.paths !== 'object' || Array.isArray(kit.paths)) kit.paths = {};
   if (!kit.metrics || typeof kit.metrics !== 'object') kit.metrics = {};
   for (const k of ['brand', 'description', 'audience']) kit[k] = typeof kit[k] === 'string' ? kit[k] : '';
   kit.conventions = { ...(raw.conventions || {}), ...(raw.conventionsOverride || {}) };

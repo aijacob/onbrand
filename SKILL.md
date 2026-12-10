@@ -66,11 +66,11 @@ Read the samples yourself and fill the hand-written fields in `onbrand.json`. Wo
 - `channels`: how the voice shifts for website, Instagram, LinkedIn, email, ads, WhatsApp, packaging. Only the channels they use. A string is guidance; an object can change the rules for `check --channel`, e.g. `"Instagram": { "guide": "One idea per post.", "conventions": { "emoji": "allow" }, "maxChars": 600 }`. Platform names get their hard character limit automatically.
 - `examples.do`: 3 real lines from the samples that are unmistakably them. `examples.dont`: 2 lines that are plausible but wrong. Quote real lines for `do`; never make up "brand" lines and present them as theirs.
 
-Then rebuild the guide: `node <skill-dir>/bin/onbrand.js guide`. These fields survive future `learn` runs.
+If the brand keeps copy for one channel in its own folder, add `paths`, e.g. `{ "content/social/**": "Instagram" }`. Then rebuild the guide: `node <skill-dir>/bin/onbrand.js guide`. These fields survive future `learn` runs.
 
 ### 4. Hand it over
 
-Give the person `VOICE.md` and `onbrand.json`. Tell them the "For AI writers" block at the bottom of `VOICE.md` can go straight into a system prompt, `CLAUDE.md`, `AGENTS.md` or a custom GPT, and that `check` keeps future drafts honest. If they want a polished, shareable brand voice document, make it from `VOICE.md` in whatever document format the session offers.
+Give the person `VOICE.md` and `onbrand.json`. Tell them the "For AI writers" block at the bottom of `VOICE.md` can go straight into a system prompt, `CLAUDE.md`, `AGENTS.md` or a custom GPT, that `check` keeps future drafts honest, and that `onbrand mcp` puts the kit inside Claude Desktop or Cursor (setup in the README). If they want a polished, shareable brand voice document, make it from `VOICE.md` in whatever document format the session offers.
 
 ## Check and rewrite
 
@@ -78,9 +78,9 @@ Give the person `VOICE.md` and `onbrand.json`. Tell them the "For AI writers" bl
 node <skill-dir>/bin/onbrand.js check <file|url|folder|-> --format json
 ```
 
-Add `--channel <name>` when the draft is for a specific channel in the kit. Read `score`, `verdict`, `findings` (each with a `line` where it can be placed), `hotspots` (the paragraphs to rewrite first), `metrics` (value, target, direction) and `tone` (draft vs brand on each axis). Rule ids are explained in `references/rules.md`.
+Add `--channel <name>` when the draft is for a specific channel in the kit (files under a folder listed in the kit's `paths` get their channel automatically). Read `score`, `verdict`, `findings` (each with a `line` where it can be placed), `hotspots` (the paragraphs to rewrite first), `metrics` (value, target, direction) and `tone` (draft vs brand on each axis). Rule ids are explained in `references/rules.md`, or run `node <skill-dir>/bin/onbrand.js explain OB-L04`.
 
-If a draft quotes a customer, a partner or legal copy, wrap that part in `<!-- onbrand-off -->` ... `<!-- onbrand-on -->` rather than letting it drag the score down. For many files at once, `check <folder> --html report.html` writes a shareable report.
+If a draft quotes a customer, a partner or legal copy, wrap that part in `<!-- onbrand-off -->` ... `<!-- onbrand-on -->` rather than letting it drag the score down. For many files at once, `check <folder> --quiet --html report.html` gives one line per file, the issues that come up most, and a shareable report. In a git repo, `--changed origin/main` limits it to what the branch touched.
 
 Sanity-check before reporting. The detector counts, it does not read. Drop a finding the context plainly contradicts (a quoted customer review with an exclamation mark, a legal line that must stay passive, a product name that legitimately contains a cliche word) and say you dropped it.
 

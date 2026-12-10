@@ -66,6 +66,8 @@ export function checkMarkdown(reports) {
   if (list.length > 1) {
     out.push('| File | Score | Verdict | High | Medium | Low |', '|---|---|---|---|---|---|');
     for (const r of list) out.push(`| ${esc(r.target)} | ${r.score} | ${r.verdict} | ${r.summary.high} | ${r.summary.medium} | ${r.summary.low} |`);
+    const common = commonIssues(list);
+    if (common.length) out.push('', `**Most common issues:** ${common.map((x) => `${x.id} ${x.title} (${x.files})`).join(' · ')}`);
     out.push('');
   }
   for (const r of list) {
@@ -230,4 +232,71 @@ export function diffText(d) {
 
 export function rulesText(rules) {
   return rules.map((r) => `${r.id.padEnd(7)} ${(r.sev || (r.key && METRICS[r.key].core ? 'up to high' : 'up to med')).padEnd(10)} ${CAT[r.cat].padEnd(12)} ${r.title}`).join('\n');
+}
+
+// The rules that fire most across many files: where a style guide or training would help most.
+export function commonIssues(reports, limit = 5) {
+  const counts = new Map();
+  for (const r of reports) for (const f of r.findings) {
+    if (f.severity === 'info') continue;
+    const k = f.id;
+    const e = counts.get(k) || { id: k, title: f.title, files: 0 };
+    e.files++;
+    counts.set(k, e);
+  }
+  return [...counts.values()].sort((a, b) => b.files - a.files || a.id.localeCompare(b.id)).slice(0, limit);
+}
+
+export function summaryText(reports, { quiet = false } = {}) {
+  const out = [];
+  if (quiet) {
+    const w = Math.min(60, Math.max(...reports.map((r) => (r.target || '').length), 10));
+    for (const r of [...reports].sort((a, b) => a.score - b.score)) {
+      const s = `${String(r.score).padStart(3)}/100`;
+      out.push(`${gradeColor(r.grade)(s)}  ${(r.target || 'draft').slice(-w).padEnd(w)}  ${c.dim(`${r.summary.high}h ${r.summary.medium}m ${r.summary.low}l${r.channel ? `  ${r.channel}` : ''}`)}`);
+    }
+  }
+  const avg = Math.round(reports.reduce((s, r) => s + r.score, 0) / reports.length);
+  const onBrand = reports.filter((r) => r.score >= 90).length;
+  out.push('', c.bold(`${reports.length} draft${reports.length === 1 ? '' : 's'} · average ${avg}/100 · lowest ${Math.min(...reports.map((r) => r.score))} · ${onBrand} on brand`));
+  const common = commonIssues(reports);
+  if (common.length) {
+    out.push(c.dim('Most common issues:'));
+    for (const x of common) out.push(`  ${c.dim(x.id)}  ${x.title} ${c.dim(`(${x.files} file${x.files === 1 ? '' : 's'})`)}`);
+  }
+  out.push('');
+  return out.join('\n');
+}
+
+// SARIF 2.1.0 for GitHub code scanning and other review tools.
+export function checkSarif(reports, { version = '' } = {}, rules = []) {
+  const list = Array.isArray(reports) ? reports : [reports];
+  const level = { high: 'error', medium: 'warning', low: 'note', info: 'note' };
+  return JSON.stringify({
+    $schema: 'https://json.schemastore.org/sarif-2.1.0.json',
+    version: '2.1.0',
+    runs: [{
+      tool: {
+        driver: {
+          name: 'onbrand',
+          version,
+          informationUri: 'https://github.com/aijacob/onbrand',
+          rules: rules.map((r) => ({
+            id: r.id,
+            name: r.id.replace(/-/g, ''),
+            shortDescription: { text: r.title },
+            helpUri: 'https://github.com/aijacob/onbrand/blob/main/references/rules.md',
+            properties: { category: CAT[r.cat] },
+          })),
+        },
+      },
+      results: list.flatMap((r) => r.findings.map((f) => ({
+        ruleId: f.id,
+        level: level[f.severity],
+        message: { text: `${f.title}. ${f.detail}` },
+        locations: [{ physicalLocation: { artifactLocation: { uri: String(r.target || 'draft').replace(/\\/g, '/') }, region: { startLine: f.line || 1 } } }],
+        properties: { severity: f.severity, score: r.score },
+      }))),
+    }],
+  }, null, 2);
 }

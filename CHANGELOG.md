@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.1.0 (2026-12-10)
+
+**New**
+- MCP server (`onbrand mcp`): check, fix and voice-brief tools for Claude Desktop, Cursor, VS Code and any MCP client.
+- `--changed <git-ref>` and the Action's `changed-only` input: check only what a branch or pull request touched.
+- `paths` in the kit map folders to channels, so every file gets the right profile automatically.
+- SARIF output (`--format sarif`, `--sarif <file>`, Action input `sarif`) for GitHub code scanning.
+- `--kit` accepts a URL, so a whole team can share one kit.
+- `explain <rule>`, `--quiet`, `--exclude` for checks, and a "most common issues" summary across files.
+- Action input `html` for the shareable report. `.pre-commit-hooks.yaml` for pre-commit.
+
+**Fixed**
+- "No." on its own no longer merges two sentences.
+- Hyphenated compounds ("state-of-the-art") no longer count as long words.
+- Names like "Lincoln Center" are no longer flagged or "fixed" as spelling mistakes.
+- Multi-word terms no longer start with "The"; fragments like "Ts Cs" from "T&Cs" are gone, and "T&Cs", "R&D" and "AT&T" read as one word.
+- Short headlines and CTAs in text and Markdown files are checked instead of dropped.
+- Escaped markup and code-like blocks on web pages no longer count as brand copy.
+- Brands that write their name in lower case ("innocent") and brands named only by a domain prefix are recognised.
+- Markdown heading ids (`{#about}`) are stripped; HTML entities are decoded once, not twice.
+- UTF-16 text files (Windows "Unicode") are read.
+- Kits with wrong types (a string where a list belongs) are repaired instead of misbehaving; loading a kit no longer changes the object passed in.
+- PowerPoint tables and grouped shapes are read.
+
 ## 1.0.0 (2026-12-10)
 
 First release.

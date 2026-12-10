@@ -33,6 +33,18 @@ inputs:
     description: Comma-separated rule ids to skip (for example "OB-C07,OB-M03").
     required: false
     default: ''
+  changed-only:
+    description: On pull requests, only check files changed against the base branch. "true" or "false".
+    required: false
+    default: 'false'
+  sarif:
+    description: Also write a SARIF file at this path, for github/codeql-action/upload-sarif.
+    required: false
+    default: ''
+  html:
+    description: Also write a shareable HTML report at this path (upload it with actions/upload-artifact).
+    required: false
+    default: ''
 
 outputs:
   score:
@@ -54,6 +66,9 @@ runs:
         OB_FAIL_ON: ${{ inputs.fail-on }}
         OB_TOL: ${{ inputs.tolerance }}
         OB_CHANNEL: ${{ inputs.channel }}
+        OB_CHANGED: ${{ inputs.changed-only }}
+        OB_SARIF: ${{ inputs.sarif }}
+        OB_HTML: ${{ inputs.html }}
         OB_IGNORE: ${{ inputs.ignore }}
       run: |
         args=(--min-score "$OB_MIN")
@@ -61,6 +76,12 @@ runs:
         [ -n "$OB_FAIL_ON" ] && args+=(--fail-on "$OB_FAIL_ON")
         [ -n "$OB_TOL" ] && args+=(--tolerance "$OB_TOL")
         [ -n "$OB_CHANNEL" ] && args+=(--channel "$OB_CHANNEL")
+        [ -n "$OB_SARIF" ] && args+=(--sarif "$OB_SARIF")
+        [ -n "$OB_HTML" ] && args+=(--html "$OB_HTML")
+        if [ "$OB_CHANGED" = "true" ] && [ -n "$GITHUB_BASE_REF" ]; then
+          git fetch --no-tags --depth=200 origin "$GITHUB_BASE_REF" >/dev/null 2>&1 || true
+          args+=(--changed "origin/$GITHUB_BASE_REF")
+        fi
         [ -n "$OB_IGNORE" ] && args+=(--ignore "$OB_IGNORE")
         set -f
         read -r -a targets <<< "$OB_FILES"

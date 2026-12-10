@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://raw.githubusercontent.com/aijacob/onbrand/main/schema.json",
   "title": "onbrand voice kit",
-  "description": "A brand voice kit for onbrand. Learned fields are rebuilt by `onbrand learn`; hand-written fields (brand, description, audience, traits, channels, examples, tolerance and the avoid, prefer, allow, extraTerms and notTerms word lists) are kept.",
+  "description": "A brand voice kit for onbrand. Learned fields are rebuilt by `onbrand learn`; hand-written fields (brand, description, audience, traits, channels, paths, examples, tolerance and the avoid, prefer, allow, extraTerms and notTerms word lists) are kept.",
   "type": "object",
   "properties": {
     "brand": {
@@ -311,6 +311,13 @@
             "type": "string"
           }
         }
+      }
+    },
+    "paths": {
+      "type": "object",
+      "description": "Assign channels to files by glob, so check and the GitHub Action apply the right profile automatically. Example: { \"content/social/**\": \"Instagram\", \"emails/**\": \"Email\" }.",
+      "additionalProperties": {
+        "type": "string"
       }
     }
   }

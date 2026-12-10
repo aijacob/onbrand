@@ -2,6 +2,7 @@ import { loadSources, loadRaw, proseFrom } from './extract.js';
 import { learnKit, presetKit, loadKit, normalizeKit, findKit, emptyKit, PRESETS } from './kit.js';
 import { check, RULES, CATEGORIES, POINTS, applyInlineControls, resolveChannel, PLATFORM_LIMITS } from './check.js';
 import { diff, diffMarkdown } from './diff.js';
+import { globMatch } from './glob.js';
 import { fix } from './fix.js';
 import { guide, prompt, rules } from './guide.js';
 import { measure, tone, METRICS, TONE } from './fingerprint.js';
@@ -27,10 +28,19 @@ export function checkText(content, kit, opts = {}) {
   });
 }
 
+// The channel a file belongs to, from the kit's "paths" map ({ "content/social/**": "Instagram" }).
+export function channelForPath(kit, target) {
+  for (const [pattern, channel] of Object.entries(kit?.paths || {})) {
+    if (typeof channel === 'string' && globMatch(pattern, target)) return channel;
+  }
+  return undefined;
+}
+
 // Check a URL or file against a kit object.
 export async function checkTarget(target, kit, opts = {}) {
   const { content, kind } = await loadRaw(target);
-  return checkText(content, kit, { ...opts, kind, target });
+  const channel = opts.channel || channelForPath(kit, target);
+  return checkText(content, kit, { ...opts, channel, kind, target });
 }
 
 // Fingerprint any copy without saving a kit.

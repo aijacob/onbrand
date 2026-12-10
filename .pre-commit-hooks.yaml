@@ -1,0 +1,8 @@
+- id: onbrand
+  name: onbrand brand voice check
+  description: Score Markdown, HTML and text against your brand voice kit (onbrand.json).
+  entry: onbrand check
+  args: [--fail-on, high]
+  language: node
+  files: \.(md|mdx|markdown|txt|html?)$
+  require_serial: true

@@ -51,7 +51,7 @@
       "sd": 1.5
     },
     "longWords": {
-      "mean": 5.5,
+      "mean": 5.4,
       "sd": 3
     },
     "contractions": {
@@ -198,6 +198,10 @@
     },
     "Packaging": "Fewest words possible. Farm, flavour notes, roast date, brew tip.",
     "Customer emails": "Answer first, apologise once if we got it wrong, then fix it. No templates."
+  },
+  "paths": {
+    "content/social/**": "Instagram",
+    "emails/**": "Newsletter"
   },
   "examples": {
     "do": [

@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 import { appendFile, readFile, writeFile, readdir, stat, access } from 'node:fs/promises';
-import { join, extname } from 'node:path';
+import { join, extname, normalize } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { globToRegex, globBase } from '../src/glob.js';
 import {
   learn, checkTarget, loadKit, findKit, presetKit, emptyKit, fix, guide, prompt, loadRaw, RULES, PRESETS, diff, diffMarkdown,
 } from '../src/index.js';
 import {
-  checkText, checkMarkdown, checkHtml, githubAnnotations, learnText, diffText, rulesText, c,
+  checkText, checkMarkdown, checkHtml, checkSarif, githubAnnotations, learnText, diffText, rulesText, summaryText, c,
 } from '../src/report.js';
 
 const HELP = `onbrand: learn your brand voice, then keep every draft on it
@@ -20,21 +22,26 @@ Usage
   onbrand prompt                       Print the voice as instructions for any AI writer
   onbrand init [--preset <name>]       Start a kit by hand (presets: ${Object.keys(PRESETS).join(', ')})
   onbrand rules                        List every check
+  onbrand explain <rule>               What a rule measures and how to fix it (e.g. OB-L04)
+  onbrand mcp                          Run as an MCP server for Claude, Cursor and other AI tools
 
 Options
-  --kit <file>              Kit to use or write (default: onbrand.json)
+  --kit <file|url>          Kit to use or write (default: onbrand.json). A URL lets a team share one kit
   --brand "<name>"          Brand name (learn, measure, init)
   --crawl <n>               learn/measure: follow up to n same-site pages from a URL
-  --exclude <regex>         learn/measure: skip URLs or files that match
+  --exclude <regex>         learn/measure/check: skip URLs or files that match
   --guide <file|none>       learn/init: where to write the guide (default: VOICE.md)
   --channel <name>          check: apply a channel profile from the kit (e.g. instagram)
-  --format <fmt>            check: text, json, md or github; diff: text, json or md
+  --format <fmt>            check: text, json, md, github or sarif; diff: text, json or md
+  --changed <git-ref>       check: only files changed since a git ref (e.g. origin/main)
+  --quiet                   check: one line per file plus the summary
   --min-score <n>           check: exit 1 if any draft scores below n
   --fail-on <level>         check: exit 1 on any finding at high, medium or low or worse
   --tolerance <n>           check: how far a metric may drift, in spreads (default: kit or 1.5)
   --ignore <ids>            check: comma-separated rule ids to skip
   --out <file>              check: also write a markdown report; guide: output path
   --html <file>             check: also write a shareable HTML report
+  --sarif <file>            check: also write SARIF for GitHub code scanning
   --write                   fix: change the file in place (default: print to stdout)
   -v, --version             Print version
   -h, --help                Show this help
@@ -48,12 +55,13 @@ Examples
   onbrand check drafts/launch-email.md
   onbrand check "content/**/*.md" --min-score 80 --html report.html
   onbrand check caption.txt --channel instagram
+  onbrand check content --changed origin/main --format sarif > onbrand.sarif
   onbrand measure https://competitor.com --crawl 10 --kit competitor.json && onbrand diff onbrand.json competitor.json
   pbpaste | onbrand check -
 `;
 
-const VALUE = new Set(['--kit', '--brand', '--crawl', '--exclude', '--guide', '--format', '-f', '--min-score', '--fail-on', '--tolerance', '--ignore', '--out', '--preset', '--channel', '--html']);
-const FLAGS = { '--json': ['format', 'json'], '--write': ['write', true], '-w': ['write', true], '-h': ['help', true], '--help': ['help', true], '-v': ['version', true], '--version': ['version', true] };
+const VALUE = new Set(['--kit', '--brand', '--crawl', '--exclude', '--guide', '--format', '-f', '--min-score', '--fail-on', '--tolerance', '--ignore', '--out', '--preset', '--channel', '--html', '--changed', '--sarif']);
+const FLAGS = { '--json': ['format', 'json'], '--quiet': ['quiet', true], '-q': ['quiet', true], '--write': ['write', true], '-w': ['write', true], '-h': ['help', true], '--help': ['help', true], '-v': ['version', true], '--version': ['version', true] };
 
 function parseArgs(argv) {
   const a = { _: [], ignore: [] };
@@ -97,24 +105,10 @@ async function walk(dir, files = []) {
   return files;
 }
 
-// Minimal glob for quoted patterns ("content/**/*.md") so every shell, including Windows, works.
 async function glob(pattern) {
-  const norm = pattern.replace(/\\/g, '/');
-  const parts = norm.split('/');
-  const fixed = [];
-  for (const p of parts) { if (/[*?]/.test(p)) break; fixed.push(p); }
-  const base = fixed.join('/') || '.';
-  const body = norm
-    .replace(/[.+^${}()|[\]]/g, '\\$&')
-    .replace(/\*\*\//g, '\u0001')
-    .replace(/\*\*/g, '\u0002')
-    .replace(/\*/g, '[^/]*')
-    .replace(/\?/g, '[^/]')
-    .replace(/\u0001/g, '(?:.*/)?')
-    .replace(/\u0002/g, '.*');
-  const rx = new RegExp(`^(?:\\./)?${body.replace(/^\\\.\//, '')}$`);
-  const files = await walk(base).catch(() => []);
-  return files.map((f) => f.replace(/\\/g, '/')).filter((f) => rx.test(f) || rx.test(`./${f}`));
+  const rx = globToRegex(pattern);
+  const files = await walk(globBase(pattern)).catch(() => []);
+  return files.map((f) => f.replace(/\\/g, '/')).filter((f) => rx.test(f));
 }
 
 async function expand(targets) {
@@ -162,7 +156,7 @@ async function readKit(path) {
 function keptAnything(prev) {
   if (!prev) return false;
   const filled = (v) => v && (Array.isArray(v) ? v.some((x) => (typeof x === 'object' ? x?.is : x)) : typeof v === 'object' ? Object.keys(v).length : String(v).trim());
-  return ['description', 'audience', 'traits', 'channels', 'conventionsOverride'].some((k) => filled(prev[k]))
+  return ['description', 'audience', 'traits', 'channels', 'paths', 'conventionsOverride'].some((k) => filled(prev[k]))
     || ['avoid', 'prefer', 'allow', 'extraTerms', 'notTerms'].some((k) => filled(prev.lexicon?.[k]))
     || filled(prev.examples?.do) || filled(prev.examples?.dont);
 }
@@ -176,7 +170,7 @@ async function main() {
   }
   const cmd = args._.shift();
   if (args.help || !cmd) { console.log(HELP); process.exitCode = args.help ? 0 : 2; return; }
-  if (args.format && !['text', 'json', 'md', 'github'].includes(args.format)) fail(`--format must be text, json, md or github`);
+  if (args.format && !['text', 'json', 'md', 'github', 'sarif'].includes(args.format)) fail('--format must be text, json, md, github or sarif');
   if (args.failOn && !['high', 'medium', 'low'].includes(args.failOn)) fail('--fail-on must be high, medium or low');
   const crawl = num(args.crawl, '--crawl', { min: 0, max: 500 });
   const minScore = num(args.minScore, '--min-score', { min: 0, max: 100 });
@@ -184,6 +178,25 @@ async function main() {
   if (args.exclude) { try { new RegExp(args.exclude); } catch { fail('--exclude is not a valid regular expression'); } }
 
   if (cmd === 'rules') { console.log(rulesText(RULES)); return; }
+
+  if (cmd === 'explain') {
+    const id = (args._[0] || '').toUpperCase();
+    const rule = RULES.find((r) => r.id === id);
+    if (!rule) fail(`unknown rule "${args._[0] || ''}". Run onbrand rules for the list.`);
+    const doc = await readFile(new URL('../references/rules.md', import.meta.url), 'utf8');
+    const row = doc.split('\n').find((l) => l.startsWith(`| ${id} |`));
+    const cells = row ? row.split(/(?<!\\)\|/).map((x) => x.trim()).filter(Boolean).slice(1) : [];
+    console.log(`\n${c.bold(`${id}  ${rule.title}`)}${c.dim(`  ·  ${({ rhythm: 'Rhythm', tone: 'Tone', style: 'House style', words: 'Words', scope: 'Scope' })[rule.cat]}`)}`);
+    if (cells.length) for (const x of cells) console.log(`  ${x.replace(/`/g, '')}`);
+    console.log(c.dim(`\n  Skip it for one file with <!-- onbrand-ignore ${id} -->, or everywhere with --ignore ${id}.\n`));
+    return;
+  }
+
+  if (cmd === 'mcp') {
+    const { serve } = await import('../src/mcp.js');
+    await serve({ kitPath: args.kit });
+    return;
+  }
 
   if (cmd === 'init') {
     const path = args.kit || 'onbrand.json';
@@ -203,6 +216,7 @@ async function main() {
     if (!args._.length) fail(`${cmd} needs at least one URL, file or folder`);
     const write = cmd === 'learn' || !!args.kit;
     const path = args.kit || 'onbrand.json';
+    if (write && /^https?:/i.test(path)) fail('--kit must be a local file when learning. Download the shared kit first.');
     let previous = null;
     if (write && await exists(path)) {
       try { previous = JSON.parse(await readFile(path, 'utf8')); } catch (e) { fail(`${path} is not valid JSON (${e.message}). Fix or delete it, then learn again.`); }
@@ -266,7 +280,29 @@ async function main() {
   }
 
   if (cmd === 'check') {
-    const targets = await expand(args._);
+    let targets = await expand(args._);
+    if (args.exclude) {
+      const rx = new RegExp(args.exclude, 'i');
+      targets = targets.filter((t) => !rx.test(t.replace(/\\/g, '/')));
+    }
+    if (args.changed) {
+      let changed;
+      try {
+        const git = (a) => execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).split('\n').filter(Boolean);
+        // Files this branch changed since it left the ref, plus uncommitted and untracked work.
+        let branch;
+        try { branch = git(['diff', '--name-only', '--relative', '--diff-filter=ACMR', `${args.changed}...HEAD`]); } catch { branch = git(['diff', '--name-only', '--relative', '--diff-filter=ACMR', args.changed]); }
+        changed = new Set([
+          ...branch,
+          ...git(['diff', '--name-only', '--relative', '--diff-filter=ACMR', 'HEAD']),
+          ...git(['ls-files', '--others', '--exclude-standard']),
+        ].map((f) => normalize(f)));
+      } catch (e) {
+        fail(`--changed needs a git repository and a valid ref (${String(e.stderr || e.message).trim().split('\n')[0]})`);
+      }
+      targets = targets.filter((t) => t === '-' || /^https?:/i.test(t) || changed.has(normalize(t)));
+      if (!targets.length) { console.log(c.dim(`onbrand: no matching files changed since ${args.changed}.`)); return; }
+    }
     if (!targets.length) fail('check needs a file, folder, URL or -', process.exitCode || 2);
     const reports = [];
     let failed = false;
@@ -288,17 +324,21 @@ async function main() {
     if (args.format === 'json') console.log(JSON.stringify(reports.length === 1 ? reports[0] : reports, null, 2));
     else if (args.format === 'md') console.log(checkMarkdown(reports));
     else if (args.format === 'github') console.log(githubAnnotations(reports));
-    else {
-      for (const r of reports) console.log(checkText(r));
-      if (reports.length > 1) {
-        const avg = Math.round(reports.reduce((s, r) => s + r.score, 0) / reports.length);
-        console.log(c.bold(`${reports.length} drafts · average ${avg}/100 · lowest ${Math.min(...reports.map((r) => r.score))}`));
-      }
+    else if (args.format === 'sarif') {
+      const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+      console.log(checkSarif(reports, { version: pkg.version }, RULES));
+    } else {
+      if (!args.quiet) for (const r of reports) console.log(checkText(r));
+      if (reports.length > 1 || args.quiet) console.log(summaryText(reports, { quiet: args.quiet }));
       if (inActions) { const a = githubAnnotations(reports); if (a) console.log(a); }
     }
     if (args.out) await writeFile(args.out, `${checkMarkdown(reports)}\n`);
     if (args.html) await writeFile(args.html, checkHtml(reports, { kit }));
-    if (process.env.GITHUB_STEP_SUMMARY && args.format !== 'md') await appendFile(process.env.GITHUB_STEP_SUMMARY, `${checkMarkdown(reports)}\n`).catch(() => {});
+    if (args.sarif) {
+      const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+      await writeFile(args.sarif, checkSarif(reports, { version: pkg.version }, RULES));
+    }
+    if (process.env.GITHUB_STEP_SUMMARY && args.format !== 'md' && reports.length) await appendFile(process.env.GITHUB_STEP_SUMMARY, `${checkMarkdown(reports)}\n`).catch(() => {});
     if (process.env.GITHUB_OUTPUT && reports.length) {
       const min = Math.min(...reports.map((r) => r.score));
       await appendFile(process.env.GITHUB_OUTPUT, `score=${min}\nverdict=${reports.find((r) => r.score === min).verdict}\n`).catch(() => {});

@@ -105,7 +105,7 @@ What onbrand measures when it checks a draft. A draft passes a metric when it la
 | Sentence rhythm | 5.1 | 1.3 to 8.9 | spread of sentence lengths |
 | Paragraph length | 3.6 | 2.1 to 5.1 | sentences per paragraph |
 | Reading grade | 3.1 | 0.9 to 5.4 | US school grade |
-| Long words | 5.5 | 1 to 10 | % of words with 3+ syllables |
+| Long words | 5.4 | 0.9 to 9.9 | % of words with 3+ syllables |
 | Contractions | 4.3 | 3.1 to 5.5 | per 100 words |
 | "You" focus | 4.1 | 1 to 7.3 | you/your per 100 words |
 | "We" voice | 4.6 | 0.8 to 8.5 | we/our/us per 100 words |

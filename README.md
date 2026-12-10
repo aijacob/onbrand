@@ -12,7 +12,7 @@
 
 # onbrand
 
-onbrand is a brand voice kit you can run three ways: as a **Claude skill**, as a **CLI**, and as a **GitHub Action**. Point it at your best writing and it learns a measurable voice fingerprint: sentence rhythm, reading level, warmth, directness, house style, exact brand terms and the words you actually use. Then it scores every new draft against that fingerprint and tells you, line by line, where it drifts.
+onbrand is a brand voice kit you can run four ways: as a **Claude skill**, as a **CLI**, as a **GitHub Action**, and as an **MCP server** for Claude Desktop, Cursor and other AI tools. Point it at your best writing and it learns a measurable voice fingerprint: sentence rhythm, reading level, warmth, directness, house style, exact brand terms and the words you actually use. Then it scores every new draft against that fingerprint and tells you, line by line, where it drifts.
 
 Most brand voice guides are a PDF of adjectives nobody opens. "Friendly but professional" can't fail a pull request. onbrand turns the voice into numbers you can check, and keeps the human parts (personality, audience, channels, examples) in the same file.
 
@@ -67,6 +67,13 @@ See the whole kit: [`examples/fernwood/onbrand.json`](examples/fernwood/onbrand.
 | **Word and PowerPoint** | Learn from and check `.docx` brand books and `.pptx` decks, no conversion needed |
 | **Shareable report** | `--html report.html` writes a self-contained report with tone bars and findings, for people who don't live in a terminal |
 | **Oxford spelling** | Knows British-with-ize (colour, organize) as its own house style, not a mix of errors |
+| **MCP server** | `onbrand mcp` gives Claude Desktop, Cursor and any MCP client three tools: check copy, fix copy, and get the voice brief before writing |
+| **Only what changed** | `--changed origin/main` (or `changed-only: true` in the Action) checks just the files a pull request touches |
+| **Folders know their channel** | A `paths` map in the kit (`"content/social/**": "Instagram"`) applies the right channel profile to every file automatically |
+| **SARIF** | `--format sarif` or `--sarif file` for GitHub code scanning and other review tools |
+| **One kit for the whole team** | `--kit https://…/onbrand.json` loads a shared kit from a URL |
+| **Big folders** | `--quiet` gives one line per file, the average, and the issues that come up most across all of them |
+| **pre-commit** | A ready `.pre-commit-hooks.yaml`, so off-brand copy is caught before it is committed |
 
 ## Use it as a Claude skill
 
@@ -115,6 +122,8 @@ npx github:aijacob/onbrand prompt
 | `fix <file\|->` | Safe fixes only: brand term casing, spelling variant, preferred words. Never touches tags, code, links or `onbrand-off` regions |
 | `measure <url\|file\|folder>...` | Fingerprint any copy without touching your kit. Add `--kit other.json` to save it |
 | `diff <kit-a> <kit-b>` | Compare two voices: you vs a competitor, or last year vs now |
+| `explain <rule>` | What a rule measures and how to fix it, e.g. `onbrand explain OB-L04` |
+| `mcp` | Run as an MCP server (see below) |
 | `guide` | Rebuild `VOICE.md` after you edit the kit |
 | `prompt` | Print the voice as instructions for any AI writer |
 | `init [--preset name]` | Start a kit by hand: `friendly`, `professional`, `playful`, `bold`, `technical` |
@@ -122,19 +131,22 @@ npx github:aijacob/onbrand prompt
 
 | Option | What it does |
 |---|---|
-| `--kit <file>` | Kit to use or write (default `onbrand.json`) |
+| `--kit <file\|url>` | Kit to use or write (default `onbrand.json`). A URL loads a shared team kit |
 | `--brand "<name>"` | Brand name. Also added to brand terms |
 | `--crawl <n>` | `learn`, `measure`: follow up to n same-site pages |
-| `--exclude <regex>` | `learn`, `measure`: skip URLs or files that match |
+| `--exclude <regex>` | `learn`, `measure`, `check`: skip URLs or files that match |
 | `--channel <name>` | `check`: apply a channel profile from the kit |
 | `--guide <file\|none>` | `learn`: where to write the guide |
-| `--format text\|json\|md\|github` | `check` output (`github` prints PR annotations); `diff` takes text, json or md |
+| `--format text\|json\|md\|github\|sarif` | `check` output (`github` prints PR annotations); `diff` takes text, json or md |
+| `--changed <git-ref>` | `check`: only files changed since that ref, plus uncommitted work |
+| `--quiet` | `check`: one line per file plus the summary |
 | `--min-score <n>` | `check`: exit 1 below n |
 | `--fail-on high\|medium\|low` | `check`: exit 1 on any finding at that severity or worse |
 | `--tolerance <n>` | `check`: allowed drift in spreads (default 1.5) |
 | `--ignore <ids>` | Skip rules, e.g. `--ignore OB-C07,OB-M03` |
 | `--out <file>` | `check`: also write a markdown report |
 | `--html <file>` | `check`: also write a shareable HTML report |
+| `--sarif <file>` | `check`: also write SARIF |
 | `--write` | `fix`: change the file in place |
 
 ## Use it as a GitHub Action
@@ -150,10 +162,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: aijacob/onbrand@v1.0.0
+        with:
+          fetch-depth: 0   # lets changed-only see where the branch started
+      - uses: aijacob/onbrand@v1.1.0
         with:
           files: "content/**/*.md"
           min-score: 80
+          changed-only: true
 ```
 
 | Input | Default | |
@@ -165,8 +180,61 @@ jobs:
 | `channel` | | Channel profile from the kit |
 | `tolerance` | kit value | Allowed drift in spreads |
 | `ignore` | | Comma-separated rule ids |
+| `changed-only` | `false` | On pull requests, only check files changed against the base branch |
+| `sarif` | | Also write SARIF to this path |
+| `html` | | Also write an HTML report to this path |
 
 Outputs `score` and `verdict`, annotates each finding on its line in the pull request, and writes a markdown report to the job summary.
+
+Send findings to the Security tab as well:
+
+```yaml
+      - uses: aijacob/onbrand@v1.1.0
+        with:
+          files: content
+          changed-only: true
+          sarif: onbrand.sarif
+      - uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: onbrand.sarif
+```
+
+## Use it as an MCP server
+
+Any MCP client can check, fix and write copy in your voice. Claude Desktop (`claude_desktop_config.json`), Cursor (`.cursor/mcp.json`) and VS Code use the same shape:
+
+```json
+{
+  "mcpServers": {
+    "onbrand": {
+      "command": "npx",
+      "args": ["-y", "github:aijacob/onbrand", "mcp", "--kit", "/path/to/onbrand.json"]
+    }
+  }
+}
+```
+
+| Tool | What it does |
+|---|---|
+| `onbrand_voice` | Returns the voice as a writing brief. Ask your assistant to read it before writing |
+| `onbrand_check` | Scores text or a file against the kit, with findings, lines and hotspots |
+| `onbrand_fix` | Applies the safe fixes and lists the changes |
+
+The kit is re-read on every call, so edits to `onbrand.json` apply straight away.
+
+## Use it with pre-commit
+
+```yaml
+# .pre-commit-config.yaml
+repos:
+  - repo: https://github.com/aijacob/onbrand
+    rev: v1.1.0
+    hooks:
+      - id: onbrand
+```
+
+By default the hook fails on high-severity findings only. Change it with `args: [--min-score, "80"]`.
 
 ## The kit file
 
@@ -190,6 +258,7 @@ Outputs `score` and `verdict`, annotates each finding on its line in the pull re
     "Website": "The full voice. One clear next step per section.",
     "Instagram": { "guide": "One idea per post.", "conventions": { "emoji": "allow" }, "maxChars": 600 }
   },
+  "paths": { "content/social/**": "Instagram" },
   "examples": {
     "do": ["Coffee is fresh food. The roast date is on the bag, so you can check our homework."],
     "dont": ["Indulge in our premium artisanal blends, expertly crafted to elevate your coffee experience!"]
