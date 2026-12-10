@@ -3,6 +3,7 @@
 
 import { readFile, access } from 'node:fs/promises';
 import { learnMetrics, toneFromMetrics, words, METRICS } from './fingerprint.js';
+import { COMMON } from './lexicon.js';
 import { learnConventions } from './conventions.js';
 import { learnTerms, learnSignature } from './vocab.js';
 
@@ -79,7 +80,7 @@ export function learnKit(docs, { brand = '', previous = null } = {}) {
   const dropped = new Set((kit.lexicon.notTerms || []).map((t) => t.toLowerCase()));
   if (dropped.size) kit.lexicon.terms = kit.lexicon.terms.filter((t) => !dropped.has(t.toLowerCase()));
   if (!kit.brand) kit.brand = brandFromDomain(docs, paragraphs, headings) || brandFromSite(docs) || guessBrand(terms, docs) || '';
-  if (kit.brand && /\p{Lu}/u.test(kit.brand) && !kit.lexicon.terms.some((t) => t.toLowerCase() === kit.brand.toLowerCase())) {
+  if (kit.brand && kit.brand.trim().length > 1 && !kit.lexicon.terms.some((t) => t.toLowerCase() === kit.brand.toLowerCase())) {
     kit.lexicon.terms = [kit.brand, ...kit.lexicon.terms];
   }
   return kit;
@@ -100,11 +101,26 @@ function brandFromDomain(docs, paragraphs, headings) {
   const label = host.split('.').slice(-2)[0];
   if (!label || label.length < 3) return '';
   const counts = new Map();
-  for (const w of words([...headings, ...paragraphs].join(' '))) {
+  const all = words([...headings, ...paragraphs].join(' '));
+  for (const w of all) {
     if (w.toLowerCase() === label.toLowerCase()) counts.set(w, (counts.get(w) || 0) + 1);
   }
-  const best = [...counts.entries()].filter(([w]) => /\p{Lu}/u.test(w)).sort((a, b) => b[1] - a[1])[0];
-  return best ? best[0] : '';
+  // innocentdrinks.co.uk -> "innocent": the longest word the domain starts with, used often enough.
+  if (!counts.size) {
+    const prefix = new Map();
+    for (const w of all) {
+      const k = w.toLowerCase();
+      if (k.length >= 4 && k.length < label.length && label.toLowerCase().startsWith(k) && !COMMON.has(k)) prefix.set(w, (prefix.get(w) || 0) + 1);
+    }
+    const long = [...prefix.entries()].filter(([, n]) => n >= 3).sort((a, b) => b[0].length - a[0].length || b[1] - a[1]);
+    if (long.length) for (const [w, n] of prefix) if (w.toLowerCase() === long[0][0].toLowerCase()) counts.set(w, n);
+  }
+  const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  const capital = ranked.find(([w]) => /\p{Lu}/u.test(w));
+  // Some brands always write their name in lower case ("innocent"). Respect that when it is consistent.
+  const total = ranked.reduce((s, [, n]) => s + n, 0);
+  if (ranked[0] && ranked[0][0] === ranked[0][0].toLowerCase() && ranked[0][1] >= 3 && ranked[0][1] / total >= 0.8) return ranked[0][0];
+  return capital ? capital[0] : '';
 }
 
 function brandFromSite(docs) {
@@ -155,10 +171,20 @@ export async function loadKit(path) {
   return normalizeKit(raw);
 }
 
-export function normalizeKit(raw) {
+const list = (v) => (Array.isArray(v) ? v : v === undefined || v === null || v === '' ? [] : [v]).filter((x) => typeof x === 'string' ? x.trim() : x);
+
+export function normalizeKit(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('a kit must be a JSON object');
+  const raw = JSON.parse(JSON.stringify(input));
   const kit = { ...emptyKit(), ...raw };
-  kit.lexicon = { ...emptyKit().lexicon, ...(raw.lexicon || {}) };
-  kit.examples = { do: [], dont: [], ...(raw.examples || {}) };
+  kit.lexicon = { ...emptyKit().lexicon, ...(raw.lexicon && typeof raw.lexicon === 'object' ? raw.lexicon : {}) };
+  for (const k of ['terms', 'extraTerms', 'notTerms', 'signatureWords', 'signaturePhrases', 'avoid', 'allow']) kit.lexicon[k] = list(kit.lexicon[k]).map(String);
+  if (!kit.lexicon.prefer || typeof kit.lexicon.prefer !== 'object' || Array.isArray(kit.lexicon.prefer)) kit.lexicon.prefer = {};
+  kit.examples = { do: list(raw.examples?.do).map(String), dont: list(raw.examples?.dont).map(String) };
+  kit.traits = list(raw.traits).map((t) => (typeof t === 'string' ? { is: t, not: '' } : t)).filter((t) => t && typeof t === 'object');
+  if (!kit.channels || typeof kit.channels !== 'object' || Array.isArray(kit.channels)) kit.channels = {};
+  if (!kit.metrics || typeof kit.metrics !== 'object') kit.metrics = {};
+  for (const k of ['brand', 'description', 'audience']) kit[k] = typeof kit[k] === 'string' ? kit[k] : '';
   kit.conventions = { ...(raw.conventions || {}), ...(raw.conventionsOverride || {}) };
   if (!Number.isFinite(kit.tolerance) || kit.tolerance <= 0) kit.tolerance = 1.5;
   for (const [k, m] of Object.entries(kit.metrics || {})) {

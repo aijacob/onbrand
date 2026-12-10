@@ -186,6 +186,7 @@ export function learnText(kit, files = []) {
   if (terms.length) out.push(`  ${c.dim('Terms')}       ${terms.slice(0, 10).join(', ')}${terms.length > 10 ? c.dim(` +${terms.length - 10} more`) : ''}`);
   if (kit.lexicon.signatureWords.length) out.push(`  ${c.dim('Signature')}   ${kit.lexicon.signatureWords.slice(0, 10).join(', ')}`);
   if (kit.lexicon.signaturePhrases.length) out.push(`  ${c.dim('Phrases')}     ${kit.lexicon.signaturePhrases.slice(0, 6).map((p) => `"${p}"`).join(', ')}`);
+  if (!kit.brand) out.push(c.yellow('  ! Could not tell the brand name from the samples. Pass --brand "Name" so it is checked as a brand term.'));
   for (const n of kit.notes || []) out.push(c.yellow(`  ! ${n}`));
   if (lf.words < 300) out.push(c.red(`  ! Only ${lf.words} words. That is too little to learn a voice from. Add more samples.`));
   else if (lf.words < 1500) out.push(c.yellow(`  ! Only ${lf.words} words. Add more samples for a sharper fingerprint (1,500+ is good, 5,000+ is great).`));

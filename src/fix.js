@@ -19,7 +19,11 @@ function fixText(text, kit, changes) {
   }
   const conv = kit.conventions || {};
   if (['uk', 'us', 'uk-ize'].includes(conv.spelling)) {
-    out = out.replace(/[\p{L}][\p{L}'’-]*/gu, (w) => {
+    out = out.replace(/[\p{L}][\p{L}'’-]*/gu, (w, at, all) => {
+      // Leave capitalised words mid-sentence alone: they are names ("Lincoln Center").
+      const before = all.slice(Math.max(0, at - 3), at);
+      const sentenceStart = at === 0 || /(^|[.!?:]\s+|\n\s*|^[#>*\-\s]+)$/.test(all.slice(Math.max(0, at - 6), at));
+      if (/^\p{Lu}/u.test(w) && w !== w.toUpperCase() && !sentenceStart && before) return w;
       const to = respell(w, conv.spelling);
       if (!to) return w;
       const fixed = matchCase(w, to);

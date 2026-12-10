@@ -26,9 +26,12 @@ export function spellingHits(text) {
 export function misspelled(text, variant) {
   const out = [];
   if (!variant) return out;
-  for (const raw of words(text)) {
-    const to = respell(raw, variant);
-    if (to) out.push({ word: raw, to });
+  for (const s of sentences(String(text).replace(/\n+/g, '\n\n'))) {
+    words(s).forEach((raw, i) => {
+      if (i > 0 && /^\p{Lu}/u.test(raw) && raw !== raw.toUpperCase()) return; // a name, not a misspelling
+      const to = respell(raw, variant);
+      if (to) out.push({ word: raw, to });
+    });
   }
   return out;
 }

@@ -5,8 +5,8 @@ import {
   HEDGES, NOT_ADVERB, PRONOUN_CONTRACTIONS, IRREGULAR_PARTICIPLES, NOT_PASSIVE, IMPERATIVES,
 } from './lexicon.js';
 
-const ABBR = /\b(e\.g|i\.e|etc|vs|mr|mrs|ms|dr|st|no|approx|inc|ltd|co|jr|sr|u\.s|u\.k|a\.m|p\.m)\./gi;
-const WORD = /[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu;
+const ABBR = /\b(?:e\.g|i\.e|vs|mr|mrs|ms|dr|approx|jr|sr|u\.s|u\.k|a\.m|p\.m)\.|\b(?:no|nos|st)\.(?=\s*\d)/gi;
+const WORD = /[\p{L}\p{N}](?:[\p{L}\p{N}'’-]|&(?=[\p{L}\p{N}]))*/gu;
 export const EMOJI = /\p{Emoji_Presentation}|\p{Extended_Pictographic}\uFE0F/gu;
 
 export function words(text) {
@@ -22,6 +22,8 @@ export function sentences(paragraph) {
 }
 
 export function syllables(word) {
+  const parts = String(word).split(/[-‐]/).filter(Boolean);
+  if (parts.length > 1) return parts.reduce((a, p) => a + syllables(p), 0);
   let w = word.toLowerCase().replace(/[^a-z]/g, '');
   if (!w) return 1;
   if (w.length <= 3) return 1;
@@ -59,6 +61,9 @@ export const METRICS = {
   passive: { label: 'Passive voice', unit: '% of sentences', floor: 6, needs: 'sentences' },
   emoji: { label: 'Emoji', unit: 'per 100 words', floor: 0.3, core: true, needs: 'words' },
 };
+
+// "state-of-the-art" is four short words joined, not one long one.
+const isLong = (w) => String(w).split(/[-‐]/).some((p) => syllables(p) >= 3);
 
 function isPassive(s) {
   const re = /\b(?:am|is|are|was|were|be|been|being|gets?|got)\s+(?:\w+ly\s+)?([a-z]+)\b/gi;
@@ -102,7 +107,7 @@ export function measure(paragraphs) {
     sentenceVariety: round(sd(lens), 1),
     paragraphLength: round(mean(paraSentCounts), 1),
     readingGrade: round(Math.max(0, 0.39 * (n / (sents.length || 1)) + 11.8 * (syl / n) - 15.59), 1),
-    longWords: round((ws.filter((w) => syllables(w) >= 3).length / n) * 100, 1),
+    longWords: round((ws.filter(isLong).length / n) * 100, 1),
     contractions: per100((text.match(PRONOUN_CONTRACTIONS) || []).length),
     youRate: per100(count(new Set(['you', 'your', 'yours', 'yourself', 'yourselves', "you're", "you've", "you'll", "you'd", 'you’re', 'you’ve', 'you’ll', 'you’d']))),
     weRate: per100(ws.filter((w) => w !== 'US' && WE.has(w.toLowerCase())).length),

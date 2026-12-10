@@ -74,12 +74,16 @@ export function pptxToProse(buf) {
   const headings = [];
   for (const name of slides) {
     const xml = zip.read(name);
+    // Titles first, then every other paragraph on the slide: text boxes, grouped shapes and tables.
+    const titles = new Set();
     for (const sp of xml.match(/<p:sp>[\s\S]*?<\/p:sp>/g) || []) {
-      const isTitle = /<p:ph type="(title|ctrTitle)"/.test(sp);
-      for (const p of sp.match(/<a:p>[\s\S]*?<\/a:p>/g) || []) {
-        const t = text(p, 'a:t');
-        if (t) (isTitle ? headings : paragraphs).push(t);
-      }
+      if (!/<p:ph [^>]*type="(title|ctrTitle)"/.test(sp)) continue;
+      const t = (sp.match(/<a:p>[\s\S]*?<\/a:p>/g) || []).map((p) => text(p, 'a:t')).filter(Boolean).join(' ');
+      if (t) { headings.push(t); titles.add(t); }
+    }
+    for (const p of xml.match(/<a:p>[\s\S]*?<\/a:p>/g) || []) {
+      const t = text(p, 'a:t');
+      if (t && !titles.has(t) && ![...titles].some((x) => x.includes(t))) paragraphs.push(t);
     }
     const notes = zip.read(name.replace('slides/slide', 'notesSlides/notesSlide'));
     if (notes) for (const p of notes.match(/<a:p>[\s\S]*?<\/a:p>/g) || []) { const t = text(p, 'a:t'); if (t && !/^\d+$/.test(t)) paragraphs.push(t); }

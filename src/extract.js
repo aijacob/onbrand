@@ -107,10 +107,9 @@ function htmlPass(html, drop) {
   s = s.replace(/<br\s*\/?>/gi, '\n');
   s = s.replace(/<\/?(p|div|section|article|main|aside|li|ul|ol|blockquote|figure|figcaption|table|tr|td|th|dd|dt|dl|summary|details)\b[^>]*>/gi, '\n\n');
   s = s.replace(/<[^>]+>/g, ' ');
-  s = decode(s);
   const paragraphs = s.split(/\n\s*\n+/).map(clean).filter(Boolean);
   const set = new Set(headings);
-  return finish(paragraphs.filter((p) => !set.has(p)), headings);
+  return finish(paragraphs.filter((p) => !set.has(p)), headings, { chrome: true });
 }
 
 export function markdownToProse(md) {
@@ -139,7 +138,7 @@ export function markdownToProse(md) {
     }
     if (/^\s*(\|.*\||[-*_](\s*[-*_]){2,}\s*$)/.test(line)) { flush(); continue; }
     if (/^\s*(import\s+[\w{*].*\sfrom\s|import\s+['"]|export\s+(default\s|const\s|let\s|function\s|\{))/.test(line)) { flush(); continue; }
-    const h = /^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/.exec(line);
+    const h = /^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*(?:\{[#.][^}]*\})?\s*$/.exec(line);
     if (h) { flush(); const t = clean(inline(h[1])); if (t) headings.push(t); continue; }
     const li = /^\s*(?:[-*+]|\d+[.)])\s+(.*)$/.exec(line);
     if (li) { flush(); buf.push(inline(li[1])); flush(); continue; }
@@ -168,18 +167,33 @@ export function textToProse(text) {
 }
 
 function clean(s) {
-  return decode(s).replace(/[​-‍﻿]/g, '').replace(/\s+/g, ' ').trim();
+  return decode(s)
+    .replace(/<\/?[a-z][a-z0-9-]*(?:\s[^<>]*)?\/?>/gi, ' ') // markup that was escaped in the page source
+    .replace(/[​-‍﻿]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
-// Drop UI fragments ("Learn more", "Menu", "© 2026") and template repeats.
-function finish(paragraphs, headings) {
+// JSON blobs, CSS and template code that some page builders leave in visible text.
+const looksLikeCode = (p) => {
+  const sym = (p.match(/[{}<>=;"\\[\]|]/g) || []).length;
+  return sym / p.length > 0.06 || /\b(href|class|style|function|var|const)\s*[=:(]/.test(p) || /^\s*[[{]/.test(p);
+};
+
+// Drop template repeats everywhere; on web pages also drop UI fragments ("Learn more", "Menu", "© 2026").
+// Markdown and text keep short lines: a three-word headline or CTA is copy worth checking.
+function finish(paragraphs, headings, { chrome = false } = {}) {
   const seen = new Set();
   const out = [];
   for (const p of paragraphs) {
     const words = p.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w));
-    const sentenceLike = /[.!?…:]["'”’)]?$/.test(p) || words.length >= 8;
-    if (words.length < 4 && !sentenceLike) continue;
-    if (/^(©|copyright|all rights reserved|privacy policy|terms)/i.test(p)) continue;
+    if (!words.length) continue;
+    if (chrome) {
+      const sentenceLike = /[.!?…:]["'”’)]?$/.test(p) || words.length >= 8;
+      if (words.length < 4 && !sentenceLike) continue;
+      if (/^(©|copyright|all rights reserved|privacy policy|terms)/i.test(p)) continue;
+      if (looksLikeCode(p)) continue;
+    }
     const key = p.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
@@ -265,6 +279,12 @@ async function walk(dir, files = []) {
 // Refuse images, archives and other binaries instead of learning noise from them.
 async function readText(f) {
   const buf = await readFile(f).catch((e) => { throw new Error(e.code === 'ENOENT' ? `${f} not found` : e.message); });
+  if (buf[0] === 0xff && buf[1] === 0xfe) return buf.subarray(2).toString('utf16le');
+  if (buf[0] === 0xfe && buf[1] === 0xff) {
+    const le = Buffer.from(buf.subarray(2));
+    for (let i = 0; i + 1 < le.length; i += 2) { const a = le[i]; le[i] = le[i + 1]; le[i + 1] = a; }
+    return le.toString('utf16le');
+  }
   if (buf.subarray(0, 8000).includes(0)) throw new Error(`${f} is not a text, Markdown, HTML, Word or PowerPoint file`);
   return buf.toString('utf8');
 }

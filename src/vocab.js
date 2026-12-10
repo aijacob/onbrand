@@ -44,13 +44,13 @@ export function learnTerms(paragraphs, headings) {
           if (!candidates.has(w.toLowerCase())) candidates.set(w.toLowerCase(), 'name');
         }
         // runs of 2-3 capitalised words: "Night Shift Blend"
-        if (/^\p{Lu}/u.test(w)) {
+        if (/^\p{Lu}/u.test(w) && !STOP.has(w.toLowerCase())) {
           let j = i;
           while (j < ws.length && /^\p{Lu}/u.test(ws[j]) && j - i < 3) j++;
           if (j - i >= 2) {
             const run = ws.slice(i, j);
             const phrase = run.join(' ');
-            const junk = run.every((x) => isAcronym(x)) || run.some((x) => x.length < 2) || new Set(run).size < run.length;
+            const junk = run.every((x) => isAcronym(x)) || run.some((x) => (x.length < 3 && !isAcronym(x)) || x.includes('&')) || new Set(run).size < run.length;
             if (!junk) multi.set(phrase, (multi.get(phrase) || 0) + 1);
             i = j - 1;
           }
@@ -81,7 +81,6 @@ export function learnTerms(paragraphs, headings) {
         .reduce((a, [ph]) => a + (allText.match(new RegExp(`\\b${ph}\\b`, 'g')) || []).length, 0);
       if (inside >= total * 0.6) continue;
     }
-    if (kind === 'acronym' && /^[A-Z]+$/.test(canon) && COMMON.has(k) && top / total < 0.9) continue; // SHOUTING
     if (top / total < 0.75) {
       if (total < 3 || k.length < 3 || notes.length >= 5) continue;
       notes.push(`"${k}" is written ${[...m.entries()].map(([r, c]) => `${r} (${c})`).join(', ')} in the samples. Pick one and add it to lexicon.extraTerms; onbrand will then flag the other spellings.`);
