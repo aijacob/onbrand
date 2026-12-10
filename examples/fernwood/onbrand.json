@@ -1,0 +1,266 @@
+{
+  "$schema": "https://raw.githubusercontent.com/aijacob/onbrand/main/schema.json",
+  "version": 1,
+  "brand": "Fernwood",
+  "description": "A small coffee roaster that talks like the person behind the counter: warm, plain, a little dry, and always specific.",
+  "audience": "Home brewers in the UK who care about fresh beans but do not want a lecture. Most use a cafetière. Many are new to speciality coffee.",
+  "traits": [
+    {
+      "is": "Warm",
+      "not": "gushy"
+    },
+    {
+      "is": "Plain-spoken",
+      "not": "dumbed down"
+    },
+    {
+      "is": "Dry and a bit cheeky",
+      "not": "sarcastic"
+    },
+    {
+      "is": "Specific (farms, dates, grams)",
+      "not": "technical for its own sake"
+    },
+    {
+      "is": "Confident",
+      "not": "salesy"
+    }
+  ],
+  "tolerance": 1.5,
+  "tone": {
+    "formality": 33,
+    "energy": 29,
+    "warmth": 79,
+    "directness": 80
+  },
+  "metrics": {
+    "sentenceLength": {
+      "mean": 9.1,
+      "sd": 3
+    },
+    "sentenceVariety": {
+      "mean": 5.1,
+      "sd": 2.5
+    },
+    "paragraphLength": {
+      "mean": 3.6,
+      "sd": 1
+    },
+    "readingGrade": {
+      "mean": 3.1,
+      "sd": 1.5
+    },
+    "longWords": {
+      "mean": 5.5,
+      "sd": 3
+    },
+    "contractions": {
+      "mean": 4.32,
+      "sd": 0.81
+    },
+    "youRate": {
+      "mean": 4.13,
+      "sd": 2.09
+    },
+    "weRate": {
+      "mean": 4.62,
+      "sd": 2.58
+    },
+    "iRate": {
+      "mean": 0,
+      "sd": 0.5
+    },
+    "exclamations": {
+      "mean": 0,
+      "sd": 4
+    },
+    "questions": {
+      "mean": 1.7,
+      "sd": 5
+    },
+    "imperatives": {
+      "mean": 12.3,
+      "sd": 9.27
+    },
+    "adverbs": {
+      "mean": 0.8,
+      "sd": 0.8
+    },
+    "hedges": {
+      "mean": 0.18,
+      "sd": 0.5
+    },
+    "passive": {
+      "mean": 1.1,
+      "sd": 6
+    },
+    "emoji": {
+      "mean": 0,
+      "sd": 0.3
+    }
+  },
+  "conventions": {
+    "spelling": "uk",
+    "oxfordComma": false,
+    "headingCase": "sentence",
+    "dashes": "avoid",
+    "exclamations": "avoid",
+    "emoji": "avoid",
+    "numerals": "digits"
+  },
+  "lexicon": {
+    "terms": [
+      "Fernwood",
+      "Mill Lane",
+      "SlowDrip",
+      "Night Shift",
+      "Roastery Club",
+      "Mara",
+      "Priya",
+      "Rwanda"
+    ],
+    "extraTerms": [],
+    "signatureWords": [
+      "coffee",
+      "beans",
+      "roast",
+      "tastes",
+      "grind",
+      "brew",
+      "taste",
+      "pick",
+      "filter",
+      "cafetière",
+      "chocolate",
+      "date",
+      "flavour",
+      "fresh",
+      "kettle",
+      "weeks",
+      "choose",
+      "espresso",
+      "farm",
+      "fridge",
+      "members",
+      "minutes",
+      "morning",
+      "origin",
+      "post"
+    ],
+    "signaturePhrases": [
+      "every bag",
+      "single origin",
+      "whole beans",
+      "we'll grind",
+      "we'd rather",
+      "roast date",
+      "roast small batches",
+      "clean sweet finish",
+      "toasted hazelnut",
+      "espresso machine",
+      "friend who says",
+      "rushed morning",
+      "coffee tastes",
+      "grind to suit",
+      "cupping table"
+    ],
+    "avoid": [
+      "artisan",
+      "artisanal",
+      "premium",
+      "indulge",
+      "barista-quality"
+    ],
+    "prefer": {
+      "members": [
+        "subscribers"
+      ],
+      "single origin": [
+        "single-origin coffee"
+      ],
+      "bag": [
+        "pouch"
+      ]
+    },
+    "allow": []
+  },
+  "channels": {
+    "Website": "The full voice. Short paragraphs, real details, one clear next step.",
+    "Newsletter": "Chattier. Open with something that happened at the roastery. Sign off with first names.",
+    "Instagram": "One idea per post. Lead with the coffee or the people, not the offer. No hashtag walls.",
+    "Packaging": "Fewest words possible. Farm, flavour notes, roast date, brew tip.",
+    "Customer emails": "Answer first, apologise once if we got it wrong, then fix it. No templates."
+  },
+  "examples": {
+    "do": [
+      "Coffee is fresh food. The roast date is on the bag, so you can check our homework.",
+      "Park on Mill Lane, not in the tyre shop’s spaces. They’ve asked nicely. Twice.",
+      "If your coffee tastes sour, grind finer. If it tastes harsh and dry, grind coarser."
+    ],
+    "dont": [
+      "Indulge in our premium artisanal blends, expertly crafted to elevate your coffee experience!",
+      "We are thrilled to announce an exciting new chapter in our coffee journey."
+    ]
+  },
+  "learnedFrom": {
+    "sources": [
+      {
+        "source": "../../test/fixtures/fernwood/about.md",
+        "words": 284
+      },
+      {
+        "source": "../../test/fixtures/fernwood/brew-guide.md",
+        "words": 304
+      },
+      {
+        "source": "../../test/fixtures/fernwood/faq.md",
+        "words": 268
+      },
+      {
+        "source": "../../test/fixtures/fernwood/home.html",
+        "words": 152
+      },
+      {
+        "source": "../../test/fixtures/fernwood/newsletter-march.md",
+        "words": 284
+      },
+      {
+        "source": "../../test/fixtures/fernwood/roastery-club.md",
+        "words": 330
+      }
+    ],
+    "words": 1622,
+    "sentences": 179,
+    "date": "2026-12-10",
+    "confidence": "medium"
+  },
+  "notes": [],
+  "evidence": {
+    "spelling": {
+      "uk": 5,
+      "us": 0
+    },
+    "oxfordComma": {
+      "with": 0,
+      "without": 9
+    },
+    "headingCase": {
+      "title": 2,
+      "sentence": 23
+    },
+    "dashes": {
+      "count": 0,
+      "per1000": 0
+    },
+    "exclamations": {
+      "count": 0
+    },
+    "emoji": {
+      "count": 0
+    },
+    "numerals": {
+      "digits": 21,
+      "spelled": 0
+    }
+  }
+}

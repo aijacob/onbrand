@@ -1,0 +1,32 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [18, 20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm test
+
+  action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the on-brand draft with the action itself
+        id: check
+        uses: ./
+        with:
+          files: test/fixtures/drafts/on-brand.md
+          kit: examples/fernwood/onbrand.json
+          min-score: '90'
+      - run: echo "score=${{ steps.check.outputs.score }} verdict=${{ steps.check.outputs.verdict }}"

@@ -1,0 +1,62 @@
+name: onbrand brand voice check
+description: Brand voice kit. Scores Markdown, HTML and text against your learned brand voice. Fails CI on off-brand copy.
+author: Athul Iyju Jacob
+branding:
+  icon: mic
+  color: orange
+
+inputs:
+  files:
+    description: Space-separated files, folders or quoted globs to check (for example "content/blog" or "src/**/*.md").
+    required: true
+  kit:
+    description: Path to the voice kit. Defaults to onbrand.json, .onbrand.json or brand-voice.json in the repo root.
+    required: false
+    default: ''
+  min-score:
+    description: Fail if any file scores below this (0 to 100). 0 never fails.
+    required: false
+    default: '0'
+  fail-on:
+    description: Fail on any finding at this severity or worse. One of "high", "medium", or empty.
+    required: false
+    default: ''
+  tolerance:
+    description: How far a metric may drift, in spreads. Empty uses the kit's value.
+    required: false
+    default: ''
+  ignore:
+    description: Comma-separated rule ids to skip (for example "OB-C07,OB-M03").
+    required: false
+    default: ''
+
+outputs:
+  score:
+    description: Lowest score across all checked files.
+    value: ${{ steps.onbrand.outputs.score }}
+  verdict:
+    description: Verdict for the lowest-scoring file.
+    value: ${{ steps.onbrand.outputs.verdict }}
+
+runs:
+  using: composite
+  steps:
+    - id: onbrand
+      shell: bash
+      env:
+        OB_FILES: ${{ inputs.files }}
+        OB_KIT: ${{ inputs.kit }}
+        OB_MIN: ${{ inputs.min-score }}
+        OB_FAIL_ON: ${{ inputs.fail-on }}
+        OB_TOL: ${{ inputs.tolerance }}
+        OB_IGNORE: ${{ inputs.ignore }}
+      run: |
+        args=(--min-score "$OB_MIN")
+        [ -n "$OB_KIT" ] && args+=(--kit "$OB_KIT")
+        [ -n "$OB_FAIL_ON" ] && args+=(--fail-on "$OB_FAIL_ON")
+        [ -n "$OB_TOL" ] && args+=(--tolerance "$OB_TOL")
+        [ -n "$OB_IGNORE" ] && args+=(--ignore "$OB_IGNORE")
+        set -f
+        read -r -a targets <<< "$OB_FILES"
+        set +f
+        node "$GITHUB_ACTION_PATH/bin/onbrand.js" check "${targets[@]}" "${args[@]}"

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="256" height="256" role="img" aria-label="onbrand logo">
+  <rect width="64" height="64" rx="15" fill="#1A1512"/>
+  <path d="M15 14h34a4 4 0 0 1 4 4v23a4 4 0 0 1-4 4H30l-9 8v-8h-6a4 4 0 0 1-4-4V18a4 4 0 0 1 4-4z" fill="#F3EEE6"/>
+  <rect x="15" y="25.5" width="34" height="8" rx="2" fill="#E4683A" opacity=".18"/>
+  <rect x="17" y="26.5" width="4" height="6" rx="2" fill="#1A1512" opacity=".35"/>
+  <rect x="23.5" y="23.5" width="4" height="12" rx="2" fill="#1A1512" opacity=".6"/>
+  <rect x="30" y="19.5" width="4" height="20" rx="2" fill="#E4683A"/>
+  <rect x="36.5" y="23.5" width="4" height="12" rx="2" fill="#1A1512" opacity=".6"/>
+  <rect x="43" y="26.5" width="4" height="6" rx="2" fill="#1A1512" opacity=".35"/>
+</svg>

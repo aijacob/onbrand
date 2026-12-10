@@ -1,0 +1,171 @@
+// The brand voice kit: one JSON file (onbrand.json) holding what was learned from
+// the samples plus the parts a person writes by hand (traits, audience, channels, examples).
+
+import { readFile, access } from 'node:fs/promises';
+import { learnMetrics, toneFromMetrics, words, METRICS } from './fingerprint.js';
+import { learnConventions } from './conventions.js';
+import { learnTerms, learnSignature } from './vocab.js';
+
+export const KIT_FILES = ['onbrand.json', '.onbrand.json', 'brand-voice.json'];
+export const SCHEMA_URL = 'https://raw.githubusercontent.com/aijacob/onbrand/main/schema.json';
+
+// Hand-edited fields that survive a re-learn.
+const EDITABLE = ['brand', 'description', 'audience', 'traits', 'channels', 'examples', 'tolerance'];
+const EDITABLE_LEXICON = ['avoid', 'prefer', 'allow', 'extraTerms'];
+
+export function emptyKit(brand = '') {
+  return {
+    $schema: SCHEMA_URL,
+    version: 1,
+    brand,
+    description: '',
+    audience: '',
+    traits: [],
+    tolerance: 1.5,
+    tone: {},
+    metrics: {},
+    conventions: {},
+    lexicon: { terms: [], extraTerms: [], signatureWords: [], signaturePhrases: [], avoid: [], prefer: {}, allow: [] },
+    channels: {},
+    examples: { do: [], dont: [] },
+    learnedFrom: { sources: [], words: 0, sentences: 0, date: '', confidence: 'none' },
+    notes: [],
+  };
+}
+
+export function confidence(nWords) {
+  if (nWords >= 5000) return 'high';
+  if (nWords >= 1500) return 'medium';
+  if (nWords >= 300) return 'low';
+  return 'too little';
+}
+
+export function learnKit(docs, { brand = '', previous = null } = {}) {
+  // Crawled pages repeat the same testimonials, footers and CTAs. Count each paragraph once.
+  const seen = new Set();
+  const paragraphs = docs.flatMap((d) => d.paragraphs).filter((p) => !seen.has(p) && seen.add(p));
+  const headings = [...new Set(docs.flatMap((d) => d.headings))];
+  const kit = emptyKit(brand);
+  const { metrics, counts } = learnMetrics(paragraphs);
+  const { conventions, evidence } = learnConventions(paragraphs, headings);
+  const { terms, notes } = learnTerms(paragraphs, headings);
+  const sig = learnSignature(paragraphs, terms);
+
+  kit.metrics = metrics;
+  kit.tone = toneFromMetrics(metrics);
+  kit.conventions = conventions;
+  kit.evidence = evidence;
+  kit.lexicon.terms = terms;
+  kit.lexicon.signatureWords = sig.words;
+  kit.lexicon.signaturePhrases = sig.phrases;
+  kit.notes = notes;
+  kit.learnedFrom = {
+    sources: docs.map((d) => ({ source: d.source, words: words(d.paragraphs.join(' ')).length })),
+    words: counts.words,
+    sentences: counts.sentences,
+    date: new Date().toISOString().slice(0, 10),
+    confidence: confidence(counts.words),
+  };
+  if (!kit.brand) kit.brand = brandFromDomain(docs, paragraphs, headings) || brandFromSite(docs) || guessBrand(terms, docs) || '';
+  if (kit.brand && /\p{Lu}/u.test(kit.brand) && !terms.some((t) => t.toLowerCase() === kit.brand.toLowerCase())) {
+    kit.lexicon.terms = [kit.brand, ...terms];
+  }
+
+  if (previous) {
+    for (const k of EDITABLE) if (hasContent(previous[k])) kit[k] = previous[k];
+    for (const k of EDITABLE_LEXICON) if (hasContent(previous.lexicon?.[k])) kit.lexicon[k] = previous.lexicon[k];
+    if (brand) kit.brand = brand;
+    // Hand-set conventions win over learned ones.
+    for (const [k, v] of Object.entries(previous.conventionsOverride || {})) kit.conventions[k] = v;
+    if (previous.conventionsOverride) kit.conventionsOverride = previous.conventionsOverride;
+  }
+  return kit;
+}
+
+function hasContent(v) {
+  if (v === undefined || v === null || v === '') return false;
+  if (Array.isArray(v)) return v.length > 0;
+  if (typeof v === 'object') return Object.keys(v).length > 0;
+  return true;
+}
+
+// basecamp.com -> "Basecamp", as the samples actually write it.
+function brandFromDomain(docs, paragraphs, headings) {
+  const url = docs.map((d) => d.source).find((x) => /^https?:/.test(x));
+  if (!url) return '';
+  const host = new URL(url).hostname.replace(/^www\./, '');
+  const label = host.split('.').slice(-2)[0];
+  if (!label || label.length < 3) return '';
+  const counts = new Map();
+  for (const w of words([...headings, ...paragraphs].join(' '))) {
+    if (w.toLowerCase() === label.toLowerCase()) counts.set(w, (counts.get(w) || 0) + 1);
+  }
+  const best = [...counts.entries()].filter(([w]) => /\p{Lu}/u.test(w)).sort((a, b) => b[1] - a[1])[0];
+  return best ? best[0] : '';
+}
+
+function brandFromSite(docs) {
+  const counts = new Map();
+  for (const d of docs) if (d.siteName && d.siteName.split(/\s+/).length <= 4) counts.set(d.siteName, (counts.get(d.siteName) || 0) + 1);
+  return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || '';
+}
+
+function guessBrand(terms, docs) {
+  // The most frequent multi-word or single term that also appears in a page title-ish heading.
+  const heads = docs.flatMap((d) => d.headings).join(' ');
+  return terms.find((t) => heads.includes(t) && !/^\p{Lu}{2,6}$/u.test(t)) || '';
+}
+
+// Starting points for brands with no samples yet. Values are typical, not rules.
+export const PRESETS = {
+  friendly: { desc: 'Warm, plain and helpful. Talks to one person.', m: { sentenceLength: 13, sentenceVariety: 6, paragraphLength: 2.5, readingGrade: 7, longWords: 10, contractions: 2.5, youRate: 3, weRate: 2, iRate: 0.2, exclamations: 5, questions: 6, imperatives: 12, adverbs: 1.2, hedges: 0.4, passive: 5, emoji: 0 }, c: { exclamations: 'allow', emoji: 'avoid', dashes: 'allow' } },
+  professional: { desc: 'Clear, measured and credible. Confident without hype.', m: { sentenceLength: 19, sentenceVariety: 7, paragraphLength: 3.5, readingGrade: 11, longWords: 17, contractions: 0.4, youRate: 1.5, weRate: 2, iRate: 0, exclamations: 0, questions: 2, imperatives: 5, adverbs: 1.5, hedges: 0.6, passive: 12, emoji: 0 }, c: { exclamations: 'avoid', emoji: 'avoid' } },
+  playful: { desc: 'Light, quick and a little cheeky. Short lines, big energy.', m: { sentenceLength: 10, sentenceVariety: 6, paragraphLength: 2, readingGrade: 5.5, longWords: 8, contractions: 3, youRate: 3.5, weRate: 1.5, iRate: 0.5, exclamations: 15, questions: 10, imperatives: 18, adverbs: 1.5, hedges: 0.3, passive: 3, emoji: 0.5 }, c: { exclamations: 'allow', emoji: 'allow' } },
+  bold: { desc: 'Short, certain and punchy. Says the thing and stops.', m: { sentenceLength: 9, sentenceVariety: 5, paragraphLength: 1.8, readingGrade: 6, longWords: 10, contractions: 2, youRate: 2.5, weRate: 1.5, iRate: 0, exclamations: 8, questions: 5, imperatives: 25, adverbs: 0.6, hedges: 0.1, passive: 3, emoji: 0 }, c: { emoji: 'avoid', dashes: 'allow' } },
+  technical: { desc: 'Precise and thorough. Explains how, not just what.', m: { sentenceLength: 18, sentenceVariety: 7, paragraphLength: 4, readingGrade: 12, longWords: 20, contractions: 0.5, youRate: 2, weRate: 1, iRate: 0, exclamations: 0, questions: 3, imperatives: 10, adverbs: 0.8, hedges: 0.5, passive: 18, emoji: 0 }, c: { exclamations: 'avoid', emoji: 'avoid' } },
+};
+
+export function presetKit(name, brand = '') {
+  const p = PRESETS[name];
+  if (!p) throw new Error(`Unknown preset "${name}". Use one of: ${Object.keys(PRESETS).join(', ')}`);
+  const kit = emptyKit(brand);
+  kit.description = p.desc;
+  for (const [k, v] of Object.entries(p.m)) kit.metrics[k] = { mean: v, sd: Math.round(METRICS[k].floor * 1.5 * 100) / 100 };
+  kit.tone = toneFromMetrics(kit.metrics);
+  kit.conventions = { ...p.c };
+  kit.learnedFrom = { sources: [], words: 0, sentences: 0, date: new Date().toISOString().slice(0, 10), confidence: `preset: ${name}` };
+  kit.traits = [{ is: '', not: '' }];
+  kit.examples = { do: [], dont: [] };
+  return kit;
+}
+
+export async function findKit(explicit) {
+  if (explicit) return explicit;
+  for (const f of KIT_FILES) {
+    try { await access(f); return f; } catch { /* next */ }
+  }
+  return null;
+}
+
+export async function loadKit(path) {
+  const raw = JSON.parse(await readFile(path, 'utf8'));
+  return normalizeKit(raw);
+}
+
+export function normalizeKit(raw) {
+  const kit = { ...emptyKit(), ...raw };
+  kit.lexicon = { ...emptyKit().lexicon, ...(raw.lexicon || {}) };
+  kit.examples = { do: [], dont: [], ...(raw.examples || {}) };
+  kit.conventions = { ...(raw.conventions || {}), ...(raw.conventionsOverride || {}) };
+  if (!Number.isFinite(kit.tolerance) || kit.tolerance <= 0) kit.tolerance = 1.5;
+  for (const [k, m] of Object.entries(kit.metrics || {})) {
+    if (!METRICS[k] || !Number.isFinite(m?.mean)) { delete kit.metrics[k]; continue; }
+    if (!Number.isFinite(m.sd) || m.sd < METRICS[k].floor) m.sd = METRICS[k].floor;
+  }
+  if (!raw.tone || !Object.keys(raw.tone).length) kit.tone = toneFromMetrics(kit.metrics);
+  return kit;
+}
+
+export function allTerms(kit) {
+  return [...new Set([...(kit.lexicon.terms || []), ...(kit.lexicon.extraTerms || [])])].filter(Boolean);
+}
