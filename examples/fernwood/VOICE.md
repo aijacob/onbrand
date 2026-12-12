@@ -173,5 +173,5 @@ Never sounds like:
 ## Check a draft
 
 ```bash
-npx github:aijacob/onbrand check draft.md
+npx onbrand check draft.md
 ```

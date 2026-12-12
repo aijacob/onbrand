@@ -1,0 +1,27 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.aijacob/onbrand",
+  "title": "onbrand",
+  "description": "Brand voice kit: check, fix and write copy in your brand's learned voice.",
+  "version": "1.1.0",
+  "repository": {
+    "url": "https://github.com/aijacob/onbrand",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "onbrand",
+      "version": "1.1.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ]
+    }
+  ]
+}

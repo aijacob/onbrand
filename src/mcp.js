@@ -1,7 +1,7 @@
 // A zero-dependency MCP server over stdio, so any MCP client (Claude Desktop, Claude Code,
 // Cursor, VS Code) can check, fix and write copy against the brand's voice kit.
 //
-//   { "mcpServers": { "onbrand": { "command": "npx", "args": ["-y", "github:aijacob/onbrand", "mcp", "--kit", "/path/onbrand.json"] } } }
+//   { "mcpServers": { "onbrand": { "command": "npx", "args": ["-y", "onbrand", "mcp", "--kit", "/path/onbrand.json"] } } }
 
 import { createInterface } from 'node:readline';
 import { readFile } from 'node:fs/promises';

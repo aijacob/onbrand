@@ -182,6 +182,6 @@ export function guide(kit) {
   }
 
   o.push('## For AI writers', '', 'Paste this into a system prompt, `CLAUDE.md`, `AGENTS.md` or a custom GPT.', '', '```text', prompt(kit), '```', '');
-  o.push('## Check a draft', '', '```bash', 'npx github:aijacob/onbrand check draft.md', '```', '');
+  o.push('## Check a draft', '', '```bash', 'npx onbrand check draft.md', '```', '');
   return o.join('\n');
 }

@@ -5,6 +5,7 @@
 <p align="center">
   <a href="https://github.com/aijacob/onbrand/actions/workflows/ci.yml"><img src="https://github.com/aijacob/onbrand/actions/workflows/ci.yml/badge.svg" alt="ci"></a>
   <a href="https://github.com/marketplace/actions/onbrand-brand-voice-check"><img src="https://img.shields.io/badge/marketplace-onbrand-E4683A?logo=github" alt="GitHub Marketplace"></a>
+  <a href="https://www.npmjs.com/package/onbrand"><img src="https://img.shields.io/npm/v/onbrand?color=E4683A" alt="npm"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-E4683A.svg" alt="license: MIT"></a>
   <img src="https://img.shields.io/badge/dependencies-0-E4683A.svg" alt="dependencies: 0">
   <img src="https://img.shields.io/badge/node-%3E%3D18-1A1512.svg" alt="node >= 18">
@@ -95,24 +96,24 @@ No install, no dependencies. Node 18 or newer.
 
 ```bash
 # Learn
-npx github:aijacob/onbrand learn https://yourbrand.com --crawl 15 --brand "Your Brand"
-npx github:aijacob/onbrand learn content/blog newsletters/ --brand "Your Brand"
-npx github:aijacob/onbrand init --preset friendly --brand "New Brand"    # no samples yet
+npx onbrand learn https://yourbrand.com --crawl 15 --brand "Your Brand"
+npx onbrand learn content/blog newsletters/ --brand "Your Brand"
+npx onbrand init --preset friendly --brand "New Brand"    # no samples yet
 
 # Check
-npx github:aijacob/onbrand check drafts/launch-email.md
-npx github:aijacob/onbrand check "content/**/*.md" --min-score 80 --html report.html
-npx github:aijacob/onbrand check caption.txt --channel instagram
-pbpaste | npx github:aijacob/onbrand check -
+npx onbrand check drafts/launch-email.md
+npx onbrand check "content/**/*.md" --min-score 80 --html report.html
+npx onbrand check caption.txt --channel instagram
+pbpaste | npx onbrand check -
 
 # Compare with a competitor
-npx github:aijacob/onbrand measure https://competitor.com --crawl 10 --kit competitor.json
-npx github:aijacob/onbrand diff onbrand.json competitor.json
+npx onbrand measure https://competitor.com --crawl 10 --kit competitor.json
+npx onbrand diff onbrand.json competitor.json
 
 # Fix and share
-npx github:aijacob/onbrand fix drafts/launch-email.md --write
-npx github:aijacob/onbrand guide
-npx github:aijacob/onbrand prompt
+npx onbrand fix drafts/launch-email.md --write
+npx onbrand guide
+npx onbrand prompt
 ```
 
 | Command | What it does |
@@ -209,7 +210,7 @@ Any MCP client can check, fix and write copy in your voice. Claude Desktop (`cla
   "mcpServers": {
     "onbrand": {
       "command": "npx",
-      "args": ["-y", "github:aijacob/onbrand", "mcp", "--kit", "/path/to/onbrand.json"]
+      "args": ["-y", "onbrand", "mcp", "--kit", "/path/to/onbrand.json"]
     }
   }
 }
@@ -278,7 +279,7 @@ The score measures *how* something is written, not whether it's good. A draft ca
 ## Programmatic use
 
 ```bash
-npm i github:aijacob/onbrand
+npm i onbrand
 ```
 
 ```js
