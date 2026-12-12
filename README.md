@@ -165,7 +165,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0   # lets changed-only see where the branch started
-      - uses: aijacob/onbrand@v1.1.0
+      - uses: aijacob/onbrand@v1.1.1
         with:
           files: "content/**/*.md"
           min-score: 80
@@ -190,7 +190,7 @@ Outputs `score` and `verdict`, annotates each finding on its line in the pull re
 Send findings to the Security tab as well:
 
 ```yaml
-      - uses: aijacob/onbrand@v1.1.0
+      - uses: aijacob/onbrand@v1.1.1
         with:
           files: content
           changed-only: true
@@ -230,7 +230,7 @@ The kit is re-read on every call, so edits to `onbrand.json` apply straight away
 # .pre-commit-config.yaml
 repos:
   - repo: https://github.com/aijacob/onbrand
-    rev: v1.1.0
+    rev: v1.1.1
     hooks:
       - id: onbrand
 ```

@@ -2,7 +2,8 @@ name: publish
 
 # Publishes onbrand to npm and the MCP registry.
 # Runs when a GitHub release is published, or by hand from the Actions tab.
-# Needs one repository secret: NPM_TOKEN (an npm granular token with publish rights).
+# npm auth uses trusted publishing (GitHub OIDC): no npm token is stored anywhere.
+# The trust is configured on npmjs.com for aijacob/onbrand + publish.yml.
 
 on:
   release:
@@ -43,6 +44,9 @@ jobs:
             exit 1
           fi
 
+      - name: npm 11.5+ for trusted publishing
+        run: npm install -g npm@latest && npm --version
+
       - name: Test
         run: npm test
 
@@ -59,8 +63,6 @@ jobs:
       - name: Publish to npm
         if: steps.exists.outputs.published == 'false'
         run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
   mcp-registry:
     needs: npm

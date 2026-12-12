@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.1 (2026-12-12)
+
+**Distribution**
+- On npm: `npx onbrand` and `npm i onbrand` replace the `github:aijacob/onbrand` install.
+- Listed on the official MCP registry as `io.github.aijacob/onbrand`.
+- Releases publish automatically through npm trusted publishing (GitHub OIDC) with provenance. No npm token is stored.
+
 ## 1.1.0 (2026-12-10)
 
 **New**

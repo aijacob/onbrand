@@ -1,6 +1,6 @@
 {
   "name": "onbrand",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "mcpName": "io.github.aijacob/onbrand",
   "description": "Brand voice kit. Learn how your brand writes from your best copy, then score every draft against it: rhythm, tone, house style, brand terms and cliches. Zero dependencies. CLI, GitHub Action and Claude skill.",
   "type": "module",
