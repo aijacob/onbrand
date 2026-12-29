@@ -6,7 +6,7 @@
   <a href="https://github.com/aijacob/onbrand/actions/workflows/ci.yml"><img src="https://github.com/aijacob/onbrand/actions/workflows/ci.yml/badge.svg" alt="ci"></a>
   <a href="https://github.com/marketplace/actions/onbrand-brand-voice-check"><img src="https://img.shields.io/badge/marketplace-onbrand-E4683A?logo=github" alt="GitHub Marketplace"></a>
   <a href="https://www.npmjs.com/package/onbrand"><img src="https://img.shields.io/npm/v/onbrand?color=E4683A" alt="npm"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-E4683A.svg" alt="license: MIT"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache_2.0-E4683A.svg" alt="license: Apache 2.0"></a>
   <img src="https://img.shields.io/badge/dependencies-0-E4683A.svg" alt="dependencies: 0">
   <img src="https://img.shields.io/badge/node-%3E%3D18-1A1512.svg" alt="node >= 18">
 </p>
@@ -312,6 +312,12 @@ Metrics live in [`src/fingerprint.js`](src/fingerprint.js), house style in [`src
 
 ## License
 
-MIT © [Athul Iyju Jacob](https://athuliyjujacob.com)
+Apache 2.0 © [Athul Iyju Jacob](https://athuliyjujacob.com)
+
+**Using onbrand in your own project?** If you share it or something built on it, keep the [NOTICE](https://github.com/aijacob/onbrand/blob/main/NOTICE) file with it, as the license asks. A visible credit is optional and always welcome:
+
+```md
+[![Made with onbrand](https://img.shields.io/badge/made_with-onbrand-E4683A)](https://github.com/aijacob/onbrand)
+```
 
 <p align="center"><img src="assets/logo.svg" alt="onbrand logo" width="56"></p>

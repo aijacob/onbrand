@@ -17,7 +17,8 @@
     "SKILL.md",
     "references",
     "schema.json",
-    ".pre-commit-hooks.yaml"
+    ".pre-commit-hooks.yaml",
+    "NOTICE"
   ],
   "scripts": {
     "test": "node --test"
@@ -43,7 +44,7 @@
     "pre-commit"
   ],
   "author": "Athul Iyju Jacob (https://athuliyjujacob.com)",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/aijacob/onbrand.git"
